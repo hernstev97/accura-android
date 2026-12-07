@@ -881,6 +881,10 @@ class LocalFinanceRepository(
     }
 
     override suspend fun saveTransaction(request: TransactionInputRequest): EditResult<String> {
+        val currentToday = Instant.ofEpochMilli(clock.millis()).atZone(StevenZone).toLocalDate()
+        if (request.day.isAfter(currentToday)) {
+            return EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "day", "Das Datum darf nicht in der Zukunft liegen.")
+        }
         val amount = Validation.positiveCents(request.amountCents, "amountCents").getOrElse { ex ->
             return (ex as Validation.ValidationException).toFailure()
         }

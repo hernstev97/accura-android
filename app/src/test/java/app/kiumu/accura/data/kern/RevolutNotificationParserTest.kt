@@ -145,6 +145,62 @@ class RevolutNotificationParserTest {
         assertEquals(1_299L, e!!.amountCents)
         assertEquals(TransactionDirection.INCOME, e.direction)
         assertEquals("Amazon", e.merchant)
+
+        val dashRefund = RevolutNotificationParser.parse(
+            title = null,
+            text = "Rückerstattung - 12,99 € von Amazon",
+            postTimeMillis = postTime,
+            zoneId = zone,
+        )
+        assertNotNull(dashRefund)
+        assertEquals(1_299L, dashRefund!!.amountCents)
+        assertEquals(TransactionDirection.INCOME, dashRefund.direction)
+        assertEquals("Amazon", dashRefund.merchant)
+
+        val dashIncome = RevolutNotificationParser.parse(
+            title = null,
+            text = "Geldeingang - 50,00 €",
+            postTimeMillis = postTime,
+            zoneId = zone,
+        )
+        assertNotNull(dashIncome)
+        assertEquals(5_000L, dashIncome!!.amountCents)
+        assertEquals(TransactionDirection.INCOME, dashIncome.direction)
+
+        val eurSignedExpense = RevolutNotificationParser.parse(
+            title = null,
+            text = "EUR -14.50 · REWE",
+            postTimeMillis = postTime,
+            zoneId = zone,
+        )
+        assertNotNull(eurSignedExpense)
+        assertEquals(1_450L, eurSignedExpense!!.amountCents)
+        assertEquals(TransactionDirection.EXPENSE, eurSignedExpense.direction)
+        assertEquals("REWE", eurSignedExpense.merchant)
+    }
+
+    @Test
+    fun `Haendlernamen mit otp-Teilstring werden nicht faelschlich herausgefiltert`() {
+        val hotpot = RevolutNotificationParser.parse(
+            title = "Kartenzahlung",
+            text = "Du hast 16,50 € bei Hotpot Palace bezahlt",
+            postTimeMillis = postTime,
+            zoneId = zone,
+        )
+        assertNotNull(hotpot)
+        assertEquals(1_650L, hotpot!!.amountCents)
+        assertEquals(TransactionDirection.EXPENSE, hotpot.direction)
+        assertEquals("Hotpot Palace", hotpot.merchant)
+
+        val spotpay = RevolutNotificationParser.parse(
+            title = "Card payment",
+            text = "Paid €8.00 at Spotpay",
+            postTimeMillis = postTime,
+            zoneId = zone,
+        )
+        assertNotNull(spotpay)
+        assertEquals(800L, spotpay!!.amountCents)
+        assertEquals("Spotpay", spotpay.merchant)
     }
 
     @Test
@@ -225,6 +281,62 @@ class RevolutNotificationParserTest {
             RevolutNotificationParser.parse(
                 title = "Kursalarm",
                 text = "EUR/USD hat deinen Zielkurs erreicht",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "Revolut",
+                text = "14,50 € bei REWE storniert",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "Revolut",
+                text = "Reversed €14.50 at REWE",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "Revolut",
+                text = "Cancelled payment of €14.50 at REWE",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "Revolut",
+                text = "Canceled €14.50 at REWE",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "3DS",
+                text = "Approve €14.50 payment at REWE",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "Freigabe",
+                text = "Bestätige die Zahlung über 14,50 € bei REWE",
+                postTimeMillis = postTime,
+                zoneId = zone,
+            ),
+        )
+        assertNull(
+            RevolutNotificationParser.parse(
+                title = "Revolut",
+                text = "Dein OTP ist 123456 für 14,50 €",
                 postTimeMillis = postTime,
                 zoneId = zone,
             ),

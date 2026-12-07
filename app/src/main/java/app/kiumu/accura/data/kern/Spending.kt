@@ -110,11 +110,9 @@ object SpendingKern {
         direction: TransactionDirection,
         rules: List<MerchantRuleInput>,
     ): String {
-        val rule = findMatchingRule(merchant, rules)
+        val rule = findMatchingRule(merchant, rules.filter { it.direction == direction })
         if (rule != null) {
-            if (rule.direction == direction || direction == TransactionDirection.EXPENSE) {
-                return rule.category
-            }
+            return rule.category
         }
         return if (direction == TransactionDirection.INCOME) Categories.INCOME else Categories.OTHER
     }
@@ -178,19 +176,26 @@ object SpendingKern {
         }
 
         val spentByKey = linkedMapOf<String, Long>()
-        val categoryTotalsMap = linkedMapOf<String, Long>()
+        val categoryBuckets = linkedMapOf<String, Pair<String, Long>>()
         for (tx in expensesInMonth) {
             val key = categoryMatchKey(tx.category)
             spentByKey[key] = Money.addCents(spentByKey[key] ?: 0L, tx.amountCents)
-            val catName = tx.category.trim().ifEmpty { Categories.OTHER }
-            categoryTotalsMap[catName] = Money.addCents(categoryTotalsMap[catName] ?: 0L, tx.amountCents)
+            val rawName = tx.category.trim().ifEmpty { Categories.OTHER }
+            val catKey = rawName.lowercase(Locale.GERMAN)
+            val prev = categoryBuckets[catKey]
+            val display = when {
+                prev == null -> rawName
+                prev.first == prev.first.lowercase(Locale.GERMAN) && rawName != rawName.lowercase(Locale.GERMAN) -> rawName
+                else -> prev.first
+            }
+            categoryBuckets[catKey] = display to Money.addCents(prev?.second ?: 0L, tx.amountCents)
         }
 
-        val sortedCategories = categoryTotalsMap.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
+        val sortedCategories = categoryBuckets.values
+            .sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first })
 
         val categoryWholePercents = if (confirmedExpensesCents > 0L && sortedCategories.isNotEmpty()) {
-            Money.splitWholePercent(sortedCategories.map { it.value }, confirmedExpensesCents)
+            Money.splitWholePercent(sortedCategories.map { it.second }, confirmedExpensesCents)
         } else {
             sortedCategories.map { 0 }
         }
@@ -244,10 +249,11 @@ object SpendingKern {
 
         val currentMonth = YearMonth.from(input.today)
         val firstDay = month.atDay(1)
+        val latestConfirmedDayInMonth = confirmedInMonth.maxOfOrNull { it.day }
         val seriesEndDay = when {
-            month == currentMonth -> input.today
+            month == currentMonth -> maxOf(input.today, latestConfirmedDayInMonth ?: input.today)
             month.isBefore(currentMonth) -> month.atEndOfMonth()
-            else -> month.atDay(1)
+            else -> latestConfirmedDayInMonth ?: month.atDay(1)
         }
 
         val dailyExpenses = confirmedInMonth

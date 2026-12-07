@@ -170,5 +170,35 @@ class SpendingKernTest {
             "Einkommen",
             SpendingKern.suggestCategoryForNotification("REWE", TransactionDirection.INCOME, rules),
         )
+        // Eine reine INCOME-Regel darf nicht auf EXPENSE angewendet werden
+        val incomeOnlyRule = listOf(
+            SpendingKern.MerchantRuleInput("markt", "Einkommen", TransactionDirection.INCOME, 3L),
+        )
+        assertEquals(
+            "Sonstiges",
+            SpendingKern.suggestCategoryForNotification("Markt", TransactionDirection.EXPENSE, incomeOnlyRule),
+        )
+    }
+
+    @Test
+    fun `Kategorien werden case-insensitiv zusammengefasst`() {
+        val today = LocalDate.of(2026, 8, 8)
+        val model = SpendingKern.buildSpending(
+            SpendingKern.SpendingInput(
+                today = today,
+                selectedMonth = YearMonth.of(2026, 8),
+                transactions = listOf(
+                    tx("1", 1_000L, category = "lebensmittel"),
+                    tx("2", 2_000L, category = "Lebensmittel"),
+                    tx("3", 1_000L, category = "Freizeit"),
+                ),
+                budgetItems = emptyList(),
+            ),
+        )
+        assertEquals(2, model.categories.size)
+        assertEquals("Lebensmittel", model.categories.first().category)
+        assertEquals(3_000L, model.categories.first().spentCents)
+        assertEquals(75, model.categories.first().sharePercent)
+        assertEquals(25, model.categories[1].sharePercent)
     }
 }

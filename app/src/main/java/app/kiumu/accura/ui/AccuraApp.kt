@@ -24,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +48,7 @@ import app.kiumu.accura.AppGraph
 import app.kiumu.accura.R
 import app.kiumu.accura.auth.Session
 import app.kiumu.accura.data.ConfirmDraftRequest
+import app.kiumu.accura.data.EditResult
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.EditableRecords
 import app.kiumu.accura.data.model.HintItemStatus
@@ -359,28 +361,33 @@ private fun MainScaffold(graph: AppGraph) {
                 }
             }
             composable(Destination.Spending.route) {
+                var retryTick by remember { mutableIntStateOf(0) }
                 var selectedMonthRaw by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
                 val selectedMonth = runCatching { YearMonth.parse(selectedMonthRaw) }.getOrDefault(YearMonth.from(today))
-                val spendingFlow = remember(selectedMonth, today, graph.finance) {
+                val spendingFlow = remember(selectedMonth, today, graph.finance, retryTick) {
                     graph.finance.spending(selectedMonth, today)
                 }
                 val spendingState by spendingFlow.collectAsStateWithLifecycle(initialValue = ViewState.Loading)
+                val saveErrorFallback = stringResource(R.string.error_save_failed)
                 AusgabenScreen(
                     state = spendingState,
-                    onRetry = { selectedMonthRaw = selectedMonth.toString() },
+                    onRetry = { retryTick++ },
                     onSelectMonth = { selectedMonthRaw = it.toString() },
                     onAddTransaction = if (canEdit) ({ quickSheet = QuickSheet.Transaction(null) }) else null,
                     onEditTransaction = if (canEdit) ({ tx -> quickSheet = QuickSheet.Transaction(tx) }) else null,
                     onConfirmDraft = if (canEdit) {
                         { id, category, rememberRule ->
                             scope.launch {
-                                graph.finance.confirmTransactionDraft(
+                                val res = graph.finance.confirmTransactionDraft(
                                     ConfirmDraftRequest(
                                         transactionId = id,
                                         category = category,
                                         saveMerchantRule = rememberRule,
                                     ),
                                 )
+                                if (res is EditResult.Failure) {
+                                    showMessage(res.message ?: saveErrorFallback)
+                                }
                             }
                         }
                     } else {
@@ -389,7 +396,10 @@ private fun MainScaffold(graph: AppGraph) {
                     onDismissDraft = if (canEdit) {
                         { tx ->
                             scope.launch {
-                                graph.finance.setTransactionStatus(tx.id, TransactionStatus.DISMISSED, tx)
+                                val res = graph.finance.setTransactionStatus(tx.id, TransactionStatus.DISMISSED, tx)
+                                if (res is EditResult.Failure) {
+                                    showMessage(res.message ?: saveErrorFallback)
+                                }
                             }
                         }
                     } else {
@@ -398,7 +408,10 @@ private fun MainScaffold(graph: AppGraph) {
                     onRestoreTransaction = if (canEdit) {
                         { tx ->
                             scope.launch {
-                                graph.finance.setTransactionStatus(tx.id, TransactionStatus.CONFIRMED, tx)
+                                val res = graph.finance.setTransactionStatus(tx.id, TransactionStatus.CONFIRMED, tx)
+                                if (res is EditResult.Failure) {
+                                    showMessage(res.message ?: saveErrorFallback)
+                                }
                             }
                         }
                     } else {

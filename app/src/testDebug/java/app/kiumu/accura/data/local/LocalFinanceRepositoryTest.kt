@@ -316,5 +316,19 @@ class LocalFinanceRepositoryTest {
         assertEquals(savedId, spendingAfterV2.transactions.single().id)
         assertEquals(1, repo.records().first().merchantRules.size)
         assertEquals(TransactionStatus.CONFIRMED, spendingAfterV2.transactions.single().status)
+
+        // Zukunftsdatum wird bei Buchung abgelehnt
+        val futureTx = repo.saveTransaction(
+            TransactionInputRequest(
+                amountCents = 1_000L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Zukunft",
+                category = SpendingKern.Categories.OTHER,
+                day = today.plusDays(1),
+            ),
+        )
+        assertTrue(futureTx is EditResult.Failure)
+        assertEquals(EditErrorCode.INVALID_ARGUMENT, (futureTx as EditResult.Failure).code)
+        assertEquals("day", futureTx.field)
     }
 }

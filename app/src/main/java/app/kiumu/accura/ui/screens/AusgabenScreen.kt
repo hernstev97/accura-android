@@ -366,10 +366,11 @@ private fun AusgabenContent(
                 Listengruppe {
                     model.dismissedTransactions.forEach { tx ->
                         zeile {
+                            val isIncome = tx.direction == TransactionDirection.INCOME
                             ListenZeile(
                                 title = tx.merchant,
                                 supporting = listOf(tx.category, formatDay(tx.day, model.today)).joinToString(" · "),
-                                amountCents = tx.amountCents,
+                                amountCents = if (isIncome) tx.amountCents else -tx.amountCents,
                                 trailing = { Marke(stringResource(R.string.spending_action_restore)) },
                                 onClick = { onRestoreTransaction(tx) },
                                 onClickLabel = stringResource(R.string.spending_action_restore),

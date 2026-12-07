@@ -23,7 +23,7 @@ object RevolutNotificationParser {
 
     private const val DEDUPE_WINDOW_MS = 120_000L
 
-    private val ignoredKeywords = listOf(
+    private val ignoredSubstrings = listOf(
         "bestätigungscode",
         "anmeldecode",
         "einmalcode",
@@ -31,15 +31,15 @@ object RevolutNotificationParser {
         "verification code",
         "passcode",
         "one-time",
-        "otp",
-        "2fa",
         "login code",
         "log in",
         "freigabe",
         "autorisier",
         "authorize",
+        "approve",
         "confirm your",
         "bestätige deine",
+        "bestätige die",
         "your code",
         "dein code",
         "is your revolut",
@@ -49,9 +49,13 @@ object RevolutNotificationParser {
         "card frozen",
         "abgelehnt",
         "fehlgeschlagen",
+        "storniert",
         "declined",
         "failed",
         "unsuccessful",
+        "reversed",
+        "cancelled",
+        "canceled",
         "insufficient funds",
         "nicht gedeckt",
         "wechselkurs",
@@ -65,6 +69,8 @@ object RevolutNotificationParser {
         "upgrade your ",
         "upgrade auf ",
     )
+
+    private val ignoredWordRegex = Regex("""\b(?:otp|2fa)\b""")
 
     private val incomeSignals = listOf(
         "erhalten",
@@ -124,14 +130,14 @@ object RevolutNotificationParser {
         "money received",
     )
 
-    // EUR-Betrag mit Symbol vor oder nach der Zahl:
-    // z.B. "−14,50 €", "+45,00 €", "€14.50", "EUR 11.85", "11,85 EUR", "1.234,56 €"
+    // EUR-Betrag mit Symbol vor oder nach der Zahl (kein Leerzeichen zwischen Vorzeichen und Zahl/Symbol):
+    // z.B. "−14,50 €", "+45,00 €", "€14.50", "EUR 11.85", "EUR -14.50", "11,85 EUR", "1.234,56 €"
     private val eurAfterNumberRegex = Regex(
-        """([+\-−]?)\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR(?![a-zA-Z]))""",
+        """(?:(?<=^)|(?<=[\s(·:]))([+\-−]?)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR(?![a-zA-Z]))""",
         RegexOption.IGNORE_CASE,
     )
     private val eurBeforeNumberRegex = Regex(
-        """([+\-−]?)\s*(?:€|\bEUR)\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)""",
+        """(?:(?<=^)|(?<=[\s(·:]))([+\-−]?)(?:€|\bEUR)\s*([+\-−]?)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -167,25 +173,32 @@ object RevolutNotificationParser {
         val combined = parts.joinToString(" · ")
         val lower = combined.lowercase()
 
-        if (ignoredKeywords.any { it in lower }) return null
+        if (ignoredSubstrings.any { it in lower } || ignoredWordRegex.containsMatchIn(lower)) return null
 
         val eurMatch = extractEurAmount(cleanBody ?: combined)
             ?: extractEurAmount(combined)
             ?: return null
 
-        val hasIncomeSignal = incomeSignals.any { it in lower } || eurMatch.sign == "+"
-        val hasExpenseSignal = expenseSignals.any { it in lower } || eurMatch.sign == "-" || eurMatch.sign == "−"
+        val hasExplicitIncomeText = incomeSignals.any { it in lower }
+        val hasExplicitExpenseText = expenseSignals.any { it in lower }
+        val hasPlusSign = eurMatch.sign == "+"
+        val hasMinusSign = eurMatch.sign == "-" || eurMatch.sign == "−"
+        val hasIncomeSignal = hasExplicitIncomeText || hasPlusSign
+        val hasExpenseSignal = hasExplicitExpenseText || hasMinusSign
 
         // Ohne klares Transaktions- oder Vorzeichen-Signal keine willkürlichen EUR-Texte buchen.
         if (!hasIncomeSignal && !hasExpenseSignal) return null
 
         val direction = when {
-            hasIncomeSignal && !hasExpenseSignal -> TransactionDirection.INCOME
-            hasExpenseSignal && !hasIncomeSignal -> TransactionDirection.EXPENSE
-            eurMatch.sign == "+" -> TransactionDirection.INCOME
-            eurMatch.sign == "-" || eurMatch.sign == "−" -> TransactionDirection.EXPENSE
-            // Bei z.B. "Du hast eine Rückerstattung ... bezahlt" unwahrscheinlich, aber Rückerstattung gewinnt.
-            "rückerstattung" in lower || "refund" in lower || "erhalten" in lower || "received" in lower -> TransactionDirection.INCOME
+            hasExplicitIncomeText && !hasExplicitExpenseText -> TransactionDirection.INCOME
+            hasExplicitExpenseText && !hasExplicitIncomeText -> TransactionDirection.EXPENSE
+            hasExplicitIncomeText && hasExplicitExpenseText ->
+                if ("rückerstattung" in lower || "refund" in lower || "erhalten" in lower || "received" in lower) {
+                    TransactionDirection.INCOME
+                } else {
+                    TransactionDirection.EXPENSE
+                }
+            hasPlusSign -> TransactionDirection.INCOME
             else -> TransactionDirection.EXPENSE
         }
 
@@ -235,8 +248,9 @@ object RevolutNotificationParser {
                 }
             }
             eurBeforeNumberRegex.findAll(input).forEach { m ->
-                parseNumberToCents(m.groupValues[2])?.let { cents ->
-                    add(m.range.first to EurMatch(m.groupValues[1], cents, m.value))
+                parseNumberToCents(m.groupValues[3])?.let { cents ->
+                    val sign = m.groupValues[1].ifEmpty { m.groupValues[2] }
+                    add(m.range.first to EurMatch(sign, cents, m.value))
                 }
             }
         }
