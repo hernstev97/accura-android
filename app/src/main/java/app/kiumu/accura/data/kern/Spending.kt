@@ -2,8 +2,10 @@ package app.kiumu.accura.data.kern
 
 import app.kiumu.accura.data.model.BudgetKind
 import app.kiumu.accura.data.model.CategoryBudgetComparison
+import app.kiumu.accura.data.model.CategoryMonthlyDelta
 import app.kiumu.accura.data.model.DailySpendingPoint
 import app.kiumu.accura.data.model.MerchantRuleView
+import app.kiumu.accura.data.model.MonthlyComparison
 import app.kiumu.accura.data.model.SpendingCategoryShare
 import app.kiumu.accura.data.model.SpendingModel
 import app.kiumu.accura.data.model.TransactionDirection
@@ -298,6 +300,14 @@ object SpendingKern {
 
         val hasAnyTransactions = sortedAll.any { it.status != TransactionStatus.DISMISSED }
 
+        val confirmedAll = sortedAll.filter { it.status == TransactionStatus.CONFIRMED }
+        val monthlyComparison = buildMonthlyComparison(
+            month = month,
+            confirmedAll = confirmedAll,
+            currentExpensesCents = confirmedExpensesCents,
+            currentIncomeCents = confirmedIncomeCents,
+        )
+
         return SpendingModel(
             today = input.today,
             selectedMonth = month,
@@ -314,6 +324,129 @@ object SpendingKern {
             weeklyTotals = weeklyTotals,
             transactions = confirmedInMonth.map { it.toView() },
             dismissedTransactions = dismissedInMonth,
+            monthlyComparison = monthlyComparison,
+        )
+    }
+
+    /**
+     * Ganze Prozent-Differenz `round((current - baseline) * 100 / baseline)`.
+     * Liefert `null`, wenn [baselineCents] <= 0 (keine Division durch 0, keine erfundenen Prozente).
+     */
+    fun percentDelta(currentCents: Long, baselineCents: Long): Int? =
+        if (baselineCents > 0L) Money.mulDivRound(currentCents - baselineCents, 100L, baselineCents).toInt() else null
+
+    private fun buildMonthlyComparison(
+        month: YearMonth,
+        confirmedAll: List<TransactionInput>,
+        currentExpensesCents: Long,
+        currentIncomeCents: Long,
+    ): MonthlyComparison? {
+        val prevMonth = month.minusMonths(1)
+        val threePrevMonths = listOf(month.minusMonths(1), month.minusMonths(2), month.minusMonths(3))
+        val byMonth = confirmedAll.groupBy { YearMonth.from(it.day) }
+
+        val prevTxs = byMonth[prevMonth].orEmpty()
+        val hasPrevData = prevTxs.isNotEmpty()
+        val sampleMonths = threePrevMonths.filter { byMonth[it].orEmpty().isNotEmpty() }
+        val sampleCount = sampleMonths.size
+
+        if (!hasPrevData && sampleCount == 0) return null
+
+        val prevExpenses = Money.sumCents(prevTxs.filter { it.direction == TransactionDirection.EXPENSE }.map { it.amountCents })
+        val prevIncome = Money.sumCents(prevTxs.filter { it.direction == TransactionDirection.INCOME }.map { it.amountCents })
+
+        val sampleExpensesSum = Money.sumCents(
+            sampleMonths.flatMap { byMonth[it].orEmpty() }
+                .filter { it.direction == TransactionDirection.EXPENSE }
+                .map { it.amountCents },
+        )
+        val sampleIncomeSum = Money.sumCents(
+            sampleMonths.flatMap { byMonth[it].orEmpty() }
+                .filter { it.direction == TransactionDirection.INCOME }
+                .map { it.amountCents },
+        )
+
+        val avgExpenses = if (sampleCount > 0) Money.mulDivRound(sampleExpensesSum, 1L, sampleCount.toLong()) else null
+        val avgIncome = if (sampleCount > 0) Money.mulDivRound(sampleIncomeSum, 1L, sampleCount.toLong()) else null
+
+        val displayByKey = linkedMapOf<String, String>()
+        fun registerCategory(raw: String): String {
+            val clean = raw.trim().ifEmpty { Categories.OTHER }
+            val key = categoryMatchKey(clean)
+            val prev = displayByKey[key]
+            if (prev == null || (prev == prev.lowercase(Locale.GERMAN) && clean != clean.lowercase(Locale.GERMAN))) {
+                displayByKey[key] = clean
+            }
+            return key
+        }
+
+        fun sumCategories(txs: List<TransactionInput>): Map<String, Long> {
+            val sums = linkedMapOf<String, Long>()
+            for (tx in txs) {
+                if (tx.direction != TransactionDirection.EXPENSE) continue
+                val key = registerCategory(tx.category)
+                sums[key] = Money.addCents(sums[key] ?: 0L, tx.amountCents)
+            }
+            return sums
+        }
+
+        val currentByKey = sumCategories(byMonth[month].orEmpty())
+        val prevByKey = if (hasPrevData) sumCategories(prevTxs) else emptyMap()
+        val sampleByKey = if (sampleCount > 0) {
+            sumCategories(sampleMonths.flatMap { byMonth[it].orEmpty() })
+        } else {
+            emptyMap()
+        }
+
+        val groceriesKey = categoryMatchKey(Categories.GROCERIES)
+        val categoryDeltas = displayByKey.entries.map { (key, displayName) ->
+            val current = currentByKey[key] ?: 0L
+            val previous = if (hasPrevData) (prevByKey[key] ?: 0L) else null
+            val deltaPrev = previous?.let { current - it }
+            val deltaPrevPct = previous?.let { percentDelta(current, it) }
+
+            val avg = if (sampleCount > 0) {
+                Money.mulDivRound(sampleByKey[key] ?: 0L, 1L, sampleCount.toLong())
+            } else {
+                null
+            }
+            val deltaAvg = avg?.let { current - it }
+            val deltaAvgPct = avg?.let { percentDelta(current, it) }
+
+            CategoryMonthlyDelta(
+                category = displayName,
+                currentCents = current,
+                previousMonthCents = previous,
+                deltaVsPreviousCents = deltaPrev,
+                deltaVsPreviousPercent = deltaPrevPct,
+                threeMonthAvgCents = avg,
+                deltaVsThreeMonthAvgCents = deltaAvg,
+                deltaVsThreeMonthAvgPercent = deltaAvgPct,
+                isGroceries = key == groceriesKey,
+            )
+        }.sortedWith(
+            compareByDescending<CategoryMonthlyDelta> { it.isGroceries }
+                .thenByDescending { maxOf(it.currentCents, it.previousMonthCents ?: 0L, it.threeMonthAvgCents ?: 0L) }
+                .thenBy { it.category },
+        )
+
+        return MonthlyComparison(
+            previousMonth = prevMonth,
+            hasPreviousMonthData = hasPrevData,
+            previousExpensesCents = prevExpenses,
+            expensesDeltaVsPreviousCents = if (hasPrevData) currentExpensesCents - prevExpenses else null,
+            expensesDeltaVsPreviousPercent = if (hasPrevData) percentDelta(currentExpensesCents, prevExpenses) else null,
+            previousIncomeCents = prevIncome,
+            incomeDeltaVsPreviousCents = if (hasPrevData) currentIncomeCents - prevIncome else null,
+            incomeDeltaVsPreviousPercent = if (hasPrevData) percentDelta(currentIncomeCents, prevIncome) else null,
+            threeMonthSampleCount = sampleCount,
+            threeMonthAvgExpensesCents = avgExpenses,
+            expensesDeltaVsThreeMonthAvgCents = avgExpenses?.let { currentExpensesCents - it },
+            expensesDeltaVsThreeMonthAvgPercent = avgExpenses?.let { percentDelta(currentExpensesCents, it) },
+            threeMonthAvgIncomeCents = avgIncome,
+            incomeDeltaVsThreeMonthAvgCents = avgIncome?.let { currentIncomeCents - it },
+            incomeDeltaVsThreeMonthAvgPercent = avgIncome?.let { percentDelta(currentIncomeCents, it) },
+            categories = categoryDeltas,
         )
     }
 

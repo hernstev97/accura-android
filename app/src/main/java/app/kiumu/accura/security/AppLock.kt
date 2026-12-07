@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -195,12 +196,12 @@ class AndroidAppLockController(context: Context) : AppLockController {
         storage = object : AppLockStorage {
             override fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false)
             override fun setEnabled(enabled: Boolean) {
-                prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+                prefs.edit { putBoolean(KEY_ENABLED, enabled) }
             }
             override fun getTimeout(): AppLockTimeout =
                 AppLockTimeout.fromStorageKey(prefs.getString(KEY_TIMEOUT, null))
             override fun setTimeout(timeout: AppLockTimeout) {
-                prefs.edit().putString(KEY_TIMEOUT, timeout.storageKey).apply()
+                prefs.edit { putString(KEY_TIMEOUT, timeout.storageKey) }
             }
         },
         nowElapsedMs = SystemClock::elapsedRealtime,

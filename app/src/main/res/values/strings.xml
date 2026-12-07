@@ -106,6 +106,12 @@
     <string name="tile_available_now_text">Auf deinen Konten</string>
     <string name="tile_until_salary">Bis Gehalt</string>
     <string name="tile_until_salary_text">%1$s pro Tag</string>
+    <string name="allowance_card_title">Wochen- &amp; Tagesrahmen</string>
+    <string name="allowance_weekly_label">Pro Woche</string>
+    <string name="allowance_partial_week_label">Rest bis Gehalt</string>
+    <string name="allowance_daily_label">Pro Tag</string>
+    <string name="allowance_negative_note">Bis zum Gehalt fehlen %1$s. Kein freier Rahmen verfügbar.</string>
+    <string name="allowance_open_details">Rechenweg für Wochenrahmen öffnen</string>
     <string name="tile_reserves">Rücklagen</string>
     <string name="tile_reserves_text">In Pockets zurückgelegt</string>
     <string name="tile_buffer_text">So lange decken die Konten die nötigen Kosten</string>
@@ -568,6 +574,46 @@
     <string name="spending_overview_teaser_spent">%1$s im %2$s ausgegeben</string>
     <string name="spending_overview_teaser_action">Tägliche Ausgaben öffnen</string>
 
+    <!-- Monatsvergleich -->
+    <string name="comparison_section_title">Monatsvergleich</string>
+    <string name="comparison_section_subtitle">Vergleich mit Vormonat und 3-Monats-Schnitt</string>
+    <string name="comparison_mode_prev">Vormonat (%1$s)</string>
+    <string name="comparison_mode_avg_3">3-Monats-Schnitt</string>
+    <string name="comparison_mode_avg_n">Schnitt (%1$d Vormonate)</string>
+    <string name="comparison_expenses_label">Ausgaben gesamt</string>
+    <string name="comparison_income_label">Eingänge gesamt</string>
+    <string name="comparison_baseline_prev">Vormonat: %1$s</string>
+    <string name="comparison_baseline_avg">Schnitt: %1$s</string>
+    <string name="comparison_delta_more">↑ %1$s mehr</string>
+    <string name="comparison_delta_less">↓ %1$s weniger</string>
+    <string name="comparison_delta_same">→ unverändert</string>
+    <string name="comparison_delta_with_pct">%1$s (%2$s)</string>
+    <string name="comparison_categories_title">Kategorien im Vergleich</string>
+    <string name="comparison_groceries_focus_prefix">Fokus · %1$s</string>
+    <string name="comparison_current_vs_base">Aktuell %1$s · Basis %2$s</string>
+
+    <!-- CSV-Import -->
+    <string name="csv_import_button">CSV importieren (Revolut / DKB)</string>
+    <string name="csv_import_sheet_title">CSV-Import prüfen</string>
+    <string name="csv_format_revolut">Format: Revolut CSV</string>
+    <string name="csv_format_dkb_giro">Format: DKB Girokonto</string>
+    <string name="csv_format_dkb_card">Format: DKB Kreditkarte</string>
+    <string name="csv_summary_new_only">%1$d neu</string>
+    <string name="csv_summary_new_and_dups">%1$d neu · %2$s</string>
+    <string name="csv_summary_empty">Keine importierbaren Buchungen in dieser Datei gefunden.</string>
+    <string name="csv_status_label">Status nach Import</string>
+    <string name="csv_status_confirmed">Direkt bestätigen</string>
+    <string name="csv_status_draft">Als Entwürfe prüfen</string>
+    <string name="csv_save_rules_label">Gewählte Kategorien als Händler-Regeln merken</string>
+    <string name="csv_select_all_new">Alle neuen wählen</string>
+    <string name="csv_select_none">Auswahl leeren</string>
+    <string name="csv_duplicate_exact">Bereits importiert</string>
+    <string name="csv_duplicate_soft">Ähnliche Buchung vorhanden</string>
+    <string name="csv_import_success">%1$d Buchungen importiert.</string>
+    <string name="csv_import_success_with_dups">%1$d Buchungen importiert, %2$d Duplikate übersprungen.</string>
+    <string name="csv_import_error_unrecognized">CSV-Format nicht erkannt. Unterstützt werden Revolut- und DKB-Exporte.</string>
+    <string name="csv_import_error_read">CSV-Datei konnte nicht gelesen werden.</string>
+
     <!-- Revolut-Benachrichtigungs-Mitleser -->
     <string name="revolut_listener_service_name">accura Revolut-Mitleser</string>
     <string name="revolut_settings_section">Revolut-Benachrichtigungen</string>
@@ -643,5 +689,25 @@
     <plurals name="drafts_open_count">
         <item quantity="one">%d Entwurf offen</item>
         <item quantity="other">%d Entwürfe offen</item>
+    </plurals>
+    <plurals name="allowance_days_remaining">
+        <item quantity="one">Noch %d Tag bis zum Gehalt</item>
+        <item quantity="other">Noch %d Tage bis zum Gehalt</item>
+    </plurals>
+    <plurals name="csv_duplicates_skipped">
+        <item quantity="one">%d Duplikat übersprungen</item>
+        <item quantity="other">%d Duplikate übersprungen</item>
+    </plurals>
+    <plurals name="csv_skipped_status">
+        <item quantity="one">%d stornierte oder vorgemerkte Zeile ignoriert</item>
+        <item quantity="other">%d stornierte oder vorgemerkte Zeilen ignoriert</item>
+    </plurals>
+    <plurals name="csv_skipped_non_eur">
+        <item quantity="one">%d Nicht-EUR-Zeile ignoriert</item>
+        <item quantity="other">%d Nicht-EUR-Zeilen ignoriert</item>
+    </plurals>
+    <plurals name="csv_import_confirm_button">
+        <item quantity="one">%d Buchung importieren</item>
+        <item quantity="other">%d Buchungen importieren</item>
     </plurals>
 </resources>

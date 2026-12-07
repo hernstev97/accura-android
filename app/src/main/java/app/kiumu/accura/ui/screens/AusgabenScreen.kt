@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.CategoryBudgetComparison
+import app.kiumu.accura.data.model.CategoryMonthlyDelta
+import app.kiumu.accura.data.model.MonthlyComparison
 import app.kiumu.accura.data.model.SpendingModel
 import app.kiumu.accura.data.model.TransactionDirection
 import app.kiumu.accura.data.model.TransactionSource
@@ -55,11 +60,13 @@ import app.kiumu.accura.ui.format.formatDay
 import app.kiumu.accura.ui.format.formatMonth
 import app.kiumu.accura.ui.format.formatPercent
 import app.kiumu.accura.ui.format.formatSignedCents
+import app.kiumu.accura.ui.format.formatSignedPercent
 import app.kiumu.accura.ui.katalog.Abschnitt
 import app.kiumu.accura.ui.katalog.AddIcon
 import app.kiumu.accura.ui.katalog.Ansicht
 import app.kiumu.accura.ui.katalog.BalkenZeile
 import app.kiumu.accura.ui.katalog.Betrag
+import app.kiumu.accura.ui.katalog.DocumentIcon
 import app.kiumu.accura.ui.katalog.GruppenZeileInnen
 import app.kiumu.accura.ui.katalog.IconScheibe
 import app.kiumu.accura.ui.katalog.Kachel
@@ -100,6 +107,7 @@ fun AusgabenScreen(
     onDismissDraft: ((TransactionView) -> Unit)? = null,
     onRestoreTransaction: ((TransactionView) -> Unit)? = null,
     onOpenRevolutSettings: (() -> Unit)? = null,
+    onImportCsv: (() -> Unit)? = null,
 ) {
     ViewStateHost(
         state = state,
@@ -113,6 +121,16 @@ fun AusgabenScreen(
                     aktion = if (onAddTransaction != null) stringResource(R.string.spending_add_button) else null,
                     onAktion = onAddTransaction ?: {},
                 )
+                if (onImportCsv != null) {
+                    OutlinedButton(
+                        onClick = onImportCsv,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Icon(DocumentIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.csv_import_button))
+                    }
+                }
                 if (onOpenRevolutSettings != null) {
                     OutlinedButton(
                         onClick = onOpenRevolutSettings,
@@ -131,6 +149,7 @@ fun AusgabenScreen(
             onConfirmDraft = onConfirmDraft,
             onDismissDraft = onDismissDraft,
             onRestoreTransaction = onRestoreTransaction,
+            onImportCsv = onImportCsv,
         )
     }
 }
@@ -146,6 +165,7 @@ private fun AusgabenContent(
     onConfirmDraft: ((String, String, Boolean) -> Unit)?,
     onDismissDraft: ((TransactionView) -> Unit)?,
     onRestoreTransaction: ((TransactionView) -> Unit)?,
+    onImportCsv: (() -> Unit)?,
 ) {
     val monthText = formatMonth(model.selectedMonth)
     val countText = pluralStringResource(R.plurals.transactions_count, model.transactions.size, model.transactions.size)
@@ -180,6 +200,17 @@ private fun AusgabenContent(
                 icon = AddIcon,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+
+        if (onImportCsv != null) {
+            OutlinedButton(
+                onClick = onImportCsv,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Icon(DocumentIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.csv_import_button))
+            }
         }
 
         if (model.availableMonths.size > 1) {
@@ -247,6 +278,15 @@ private fun AusgabenContent(
             model.budgetComparisons.forEach { comparison ->
                 BudgetComparisonCard(comparison)
             }
+        }
+
+        model.monthlyComparison?.let { comparison ->
+            MonthlyComparisonSection(
+                comparison = comparison,
+                selectedMonth = model.selectedMonth,
+                currentExpensesCents = model.confirmedExpensesCents,
+                currentIncomeCents = model.confirmedIncomeCents,
+            )
         }
 
         if (model.categories.isNotEmpty()) {
@@ -586,6 +626,211 @@ private fun BudgetComparisonCard(comparison: CategoryBudgetComparison) {
             )
         }
         Text(statusText, style = MaterialTheme.typography.bodySmall, color = zusatz)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MonthlyComparisonSection(
+    comparison: MonthlyComparison,
+    selectedMonth: YearMonth,
+    currentExpensesCents: Long,
+    currentIncomeCents: Long,
+) {
+    val defaultUseAvg = !comparison.hasPreviousMonthData
+    var useThreeMonthAvg by rememberSaveable(selectedMonth.toString()) { mutableStateOf(defaultUseAvg) }
+    val showAvg = if (!comparison.hasPreviousMonthData) {
+        true
+    } else if (comparison.threeMonthSampleCount == 0) {
+        false
+    } else {
+        useThreeMonthAvg
+    }
+
+    Abschnitt(
+        title = stringResource(R.string.comparison_section_title),
+        untertitel = stringResource(R.string.comparison_section_subtitle),
+    )
+
+    if (comparison.hasPreviousMonthData && comparison.threeMonthSampleCount > 0) {
+        val avgLabel = if (comparison.threeMonthSampleCount >= 3) {
+            stringResource(R.string.comparison_mode_avg_3)
+        } else {
+            stringResource(R.string.comparison_mode_avg_n, comparison.threeMonthSampleCount)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FilterChip(
+                selected = !showAvg,
+                onClick = { useThreeMonthAvg = false },
+                label = { Text(stringResource(R.string.comparison_mode_prev, formatMonth(comparison.previousMonth))) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            FilterChip(
+                selected = showAvg,
+                onClick = { useThreeMonthAvg = true },
+                label = { Text(avgLabel) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+
+    val expBase = if (showAvg) comparison.threeMonthAvgExpensesCents else comparison.previousExpensesCents
+    val expDelta = if (showAvg) comparison.expensesDeltaVsThreeMonthAvgCents else comparison.expensesDeltaVsPreviousCents
+    val expPct = if (showAvg) comparison.expensesDeltaVsThreeMonthAvgPercent else comparison.expensesDeltaVsPreviousPercent
+
+    val incBase = if (showAvg) comparison.threeMonthAvgIncomeCents else comparison.previousIncomeCents
+    val incDelta = if (showAvg) comparison.incomeDeltaVsThreeMonthAvgCents else comparison.incomeDeltaVsPreviousCents
+    val incPct = if (showAvg) comparison.incomeDeltaVsThreeMonthAvgPercent else comparison.incomeDeltaVsPreviousPercent
+
+    val expTone = when {
+        expDelta == null || expDelta == 0L -> Tone.Neutral
+        expDelta > 0L -> Tone.Attention
+        else -> Tone.Free
+    }
+    Kachel(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, tone = expTone, betont = false) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RollenPunkt(expTone)
+            Text(stringResource(R.string.comparison_expenses_label), style = MaterialTheme.typography.titleSmall)
+        }
+        if (expDelta != null) {
+            Text(
+                text = formatComparisonDeltaText(expDelta, expPct),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        if (expBase != null) {
+            Text(
+                text = stringResource(
+                    if (showAvg) R.string.comparison_baseline_avg else R.string.comparison_baseline_prev,
+                    formatCents(expBase),
+                ) + " · " + stringResource(R.string.comparison_current_vs_base, formatCents(currentExpensesCents), formatCents(expBase)).substringBefore(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (incBase != null && (currentIncomeCents > 0L || incBase > 0L) && incDelta != null) {
+            Column(
+                modifier = Modifier.padding(top = Raster.Eng),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(stringResource(R.string.comparison_income_label), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = formatComparisonDeltaText(incDelta, incPct),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(
+                        if (showAvg) R.string.comparison_baseline_avg else R.string.comparison_baseline_prev,
+                        formatCents(incBase),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+
+    val topCategories = comparison.categories.take(5)
+    if (topCategories.isNotEmpty()) {
+        Kachel(modifier = Modifier.fillMaxWidth(), tone = Tone.Neutral, betont = false) {
+            Text(
+                stringResource(R.string.comparison_categories_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(Raster.Eng)) {
+                topCategories.forEach { cat ->
+                    CategoryDeltaRow(cat = cat, showAvg = showAvg)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryDeltaRow(
+    cat: CategoryMonthlyDelta,
+    showAvg: Boolean,
+) {
+    val base = if (showAvg) cat.threeMonthAvgCents else cat.previousMonthCents
+    val delta = if (showAvg) cat.deltaVsThreeMonthAvgCents else cat.deltaVsPreviousCents
+    val pct = if (showAvg) cat.deltaVsThreeMonthAvgPercent else cat.deltaVsPreviousPercent
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val title = cat.category
+    val tone = when {
+        delta == null || delta == 0L -> Tone.Neutral
+        delta > 0L -> Tone.Attention
+        else -> Tone.Free
+    }
+    val deltaText = delta?.let { formatComparisonDeltaText(it, pct) } ?: formatCents(cat.currentCents)
+    val baseLine = base?.let {
+        val raw = stringResource(R.string.comparison_current_vs_base, formatCents(cat.currentCents), formatCents(it))
+        if (cat.isGroceries) stringResource(R.string.comparison_groceries_focus_prefix, raw) else raw
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { },
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (stacked) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RollenPunkt(tone)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+            }
+            Text(deltaText, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RollenPunkt(tone)
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                }
+                Text(
+                    text = deltaText,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+        }
+        if (baseLine != null) {
+            Text(
+                text = baseLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun formatComparisonDeltaText(deltaCents: Long, deltaPercent: Int?): String {
+    val base = when {
+        deltaCents > 0L -> stringResource(R.string.comparison_delta_more, formatCents(deltaCents))
+        deltaCents < 0L -> stringResource(R.string.comparison_delta_less, formatCents(-deltaCents))
+        else -> stringResource(R.string.comparison_delta_same)
+    }
+    return if (deltaPercent != null && deltaCents != 0L) {
+        stringResource(R.string.comparison_delta_with_pct, base, formatSignedPercent(deltaPercent))
+    } else {
+        base
     }
 }
 

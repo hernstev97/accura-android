@@ -96,6 +96,9 @@ data class OverviewModel(
     val pocketsTotal: Metric,
     val availableUntilSalary: Metric,
     val dailyAllowance: Metric,
+    /** Berechneter Wochenrahmen bis zum nächsten Gehalt (optional für Abwärtskompatibilität mit Vertragstests). */
+    val weeklyAllowance: Metric? = null,
+    val daysUntilSalary: Int? = null,
     val freeMonthly: Metric,
     val bufferMonths: Metric,
     val netWorth: Metric,

@@ -179,6 +179,10 @@ object Fixtures {
         val d5 = dayClamped(7)
         val d6 = today.minusDays(1).let { if (YearMonth.from(it) == month) it else today }
         val prevMonthDay = month.minusMonths(1).atDay(18)
+        val prevMonthDay2 = month.minusMonths(1).atDay(8)
+        val prev2MonthDay = month.minusMonths(2).atDay(14)
+        val prev2MonthDay2 = month.minusMonths(2).atDay(6)
+        val prev3MonthDay = month.minusMonths(3).atDay(12)
 
         return listOf(
             SpendingKern.TransactionInput(
@@ -309,7 +313,7 @@ object Fixtures {
             ),
             SpendingKern.TransactionInput(
                 id = "tx-prev-1",
-                amountCents = 4_250L,
+                amountCents = 16_250L,
                 direction = TransactionDirection.EXPENSE,
                 merchant = "REWE Markt",
                 category = SpendingKern.Categories.GROCERIES,
@@ -318,6 +322,76 @@ object Fixtures {
                 source = TransactionSource.REVOLUT_PUSH,
                 status = TransactionStatus.CONFIRMED,
                 dedupeHash = "sample-prev-1",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-prev-2",
+                amountCents = 4_900L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Stadtwerke ÖPNV",
+                category = SpendingKern.Categories.TRANSPORT,
+                day = prevMonthDay2,
+                timestampMillis = ts(prevMonthDay2, 9),
+                source = TransactionSource.CSV,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-prev-2",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-prev-3",
+                amountCents = 2_400L,
+                direction = TransactionDirection.INCOME,
+                merchant = "Person A (Auslage)",
+                category = SpendingKern.Categories.INCOME,
+                day = prevMonthDay2,
+                timestampMillis = ts(prevMonthDay2, 19),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-prev-3",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-prev2-1",
+                amountCents = 17_800L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Edeka",
+                category = SpendingKern.Categories.GROCERIES,
+                day = prev2MonthDay,
+                timestampMillis = ts(prev2MonthDay, 17),
+                source = TransactionSource.CSV,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-prev2-1",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-prev2-2",
+                amountCents = 4_900L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Stadtwerke ÖPNV",
+                category = SpendingKern.Categories.TRANSPORT,
+                day = prev2MonthDay2,
+                timestampMillis = ts(prev2MonthDay2, 10),
+                source = TransactionSource.CSV,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-prev2-2",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-prev3-1",
+                amountCents = 15_400L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Lidl",
+                category = SpendingKern.Categories.GROCERIES,
+                day = prev3MonthDay,
+                timestampMillis = ts(prev3MonthDay, 16),
+                source = TransactionSource.CSV,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-prev3-1",
                 accountId = "daily-account",
                 note = null,
             ),

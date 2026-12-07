@@ -2,6 +2,8 @@ package app.kiumu.accura.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -10,6 +12,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,6 +32,7 @@ import app.kiumu.accura.data.model.AccountKind
 import app.kiumu.accura.data.model.IncomePart
 import app.kiumu.accura.data.model.IncomePartKey
 import app.kiumu.accura.data.model.IncomeSplit
+import app.kiumu.accura.data.model.Metric
 import app.kiumu.accura.data.model.NextRelief
 import app.kiumu.accura.data.model.OverviewModel
 import app.kiumu.accura.data.model.SalaryStatus
@@ -49,16 +56,19 @@ import app.kiumu.accura.ui.katalog.HinweisKarte
 import app.kiumu.accura.ui.katalog.IconScheibe
 import app.kiumu.accura.ui.katalog.Kachel
 import app.kiumu.accura.ui.katalog.KachelRaster
+import app.kiumu.accura.ui.katalog.KennzahlBlatt
 import app.kiumu.accura.ui.katalog.Kopfzeile
 import app.kiumu.accura.ui.katalog.Leerzustand
 import app.kiumu.accura.ui.katalog.LightbulbIcon
 import app.kiumu.accura.ui.katalog.ListenZeile
 import app.kiumu.accura.ui.katalog.Listengruppe
+import app.kiumu.accura.ui.katalog.Marke
 import app.kiumu.accura.ui.katalog.PillenKnopf
 import app.kiumu.accura.ui.katalog.RateLaeuftAusZeichen
 import app.kiumu.accura.ui.katalog.ReceiptIcon
 import app.kiumu.accura.ui.katalog.Ring
 import app.kiumu.accura.ui.katalog.RingTeil
+import app.kiumu.accura.ui.katalog.RollenPunkt
 import app.kiumu.accura.ui.katalog.StackedFontScale
 import app.kiumu.accura.ui.katalog.Tone
 import app.kiumu.accura.ui.katalog.ViewStateHost
@@ -201,6 +211,17 @@ private fun Uebersicht(
 
         Abschnitt(stringResource(R.string.section_glance))
         WichtigsteWerte(model)
+        val weeklyMetric = model.weeklyAllowance
+        val daysUntilSalary = model.daysUntilSalary
+        if (weeklyMetric != null && model.salaryStatus == SalaryStatus.SET && daysUntilSalary != null && daysUntilSalary > 0 && weeklyMetric.value != null) {
+            WochenUndTagesrahmenKarte(
+                weeklyAllowance = weeklyMetric,
+                dailyAllowance = model.dailyAllowance,
+                availableUntilSalaryCents = model.availableUntilSalary.value ?: 0L,
+                daysUntilSalary = daysUntilSalary,
+                today = today,
+            )
+        }
         model.nextRelief?.let { NaechsterSpielraumKarte(it) }
 
         Konten(model, onEditAccount)
@@ -357,6 +378,101 @@ private fun WichtigsteWerte(model: OverviewModel) {
             },
         ),
     )
+}
+
+/**
+ * Ruhige Karte für Wochen- und Tagesrahmen bis zum nächsten Gehalt (ACC-23),
+ * explizit als „Berechnet“ gekennzeichnet. Tipp öffnet den Rechenweg.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WochenUndTagesrahmenKarte(
+    weeklyAllowance: Metric,
+    dailyAllowance: Metric,
+    availableUntilSalaryCents: Long,
+    daysUntilSalary: Int,
+    today: LocalDate,
+) {
+    var sheetOpen by rememberSaveable(weeklyAllowance.key) { mutableStateOf(false) }
+    val isNegative = availableUntilSalaryCents < 0L
+    val isPartialWeek = daysUntilSalary < 7
+    val tone = if (isNegative) Tone.Attention else Tone.Free
+    val zusatz = tone.kachelZusatz(betont = false)
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val weeklyCents = weeklyAllowance.value ?: 0L
+    val dailyCents = if (isNegative) 0L else (dailyAllowance.value ?: 0L)
+    val daysSubtitle = pluralStringResource(R.plurals.allowance_days_remaining, daysUntilSalary, daysUntilSalary)
+    val weeklyLabel = stringResource(
+        if (isPartialWeek) R.string.allowance_partial_week_label else R.string.allowance_weekly_label,
+    )
+
+    Kachel(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { },
+        tone = tone,
+        betont = false,
+        onClick = { sheetOpen = true },
+        onClickLabel = stringResource(R.string.allowance_open_details),
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RollenPunkt(tone)
+                Text(stringResource(R.string.allowance_card_title), style = MaterialTheme.typography.titleSmall)
+            }
+            Marke(stringResource(R.string.badge_kind_calculated))
+        }
+        Text(daysSubtitle, style = MaterialTheme.typography.bodySmall, color = zusatz)
+
+        if (isNegative) {
+            Text(
+                stringResource(R.string.allowance_negative_note, formatCents(-availableUntilSalaryCents)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(Raster.Eng)) {
+                Column {
+                    Text(weeklyLabel, style = MaterialTheme.typography.labelMedium, color = zusatz)
+                    Betrag(weeklyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
+                }
+                Column {
+                    Text(stringResource(R.string.allowance_daily_label), style = MaterialTheme.typography.labelMedium, color = zusatz)
+                    Betrag(dailyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Raster.Luecke),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(weeklyLabel, style = MaterialTheme.typography.labelMedium, color = zusatz)
+                    Betrag(weeklyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.allowance_daily_label), style = MaterialTheme.typography.labelMedium, color = zusatz)
+                    Betrag(dailyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
+                }
+            }
+        }
+    }
+
+    if (sheetOpen) {
+        KennzahlBlatt(
+            title = stringResource(R.string.allowance_card_title),
+            metric = weeklyAllowance,
+            today = today,
+            onDismiss = { sheetOpen = false },
+            supporting = daysSubtitle,
+        )
+    }
 }
 
 /**

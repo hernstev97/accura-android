@@ -4,6 +4,8 @@ import app.kiumu.accura.data.AccountInputRequest
 import app.kiumu.accura.data.AccountStandEntry
 import app.kiumu.accura.data.BudgetItemInputRequest
 import app.kiumu.accura.data.ConfirmDraftRequest
+import app.kiumu.accura.data.CsvImportItem
+import app.kiumu.accura.data.CsvImportRequest
 import app.kiumu.accura.data.DebtInputRequest
 import app.kiumu.accura.data.EditErrorCode
 import app.kiumu.accura.data.EditResult
@@ -330,5 +332,69 @@ class LocalFinanceRepositoryTest {
         assertTrue(futureTx is EditResult.Failure)
         assertEquals(EditErrorCode.INVALID_ARGUMENT, (futureTx as EditResult.Failure).code)
         assertEquals("day", futureTx.field)
+    }
+
+    @Test
+    fun `Atomarer CSV-Import speichert Buchungen, dedupliziert Wiederholungen und merkt Regeln`() = runTest {
+        val items = listOf(
+            CsvImportItem(
+                amountCents = 1_450L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "REWE Markt",
+                category = SpendingKern.Categories.GROCERIES,
+                day = today.minusDays(2),
+                timestampMillis = 1_785_900_000_000L,
+                dedupeHash = "csv:hash-1",
+                status = TransactionStatus.CONFIRMED,
+            ),
+            CsvImportItem(
+                amountCents = 4_900L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Stadtwerke ÖPNV",
+                category = SpendingKern.Categories.TRANSPORT,
+                day = today.minusDays(1),
+                timestampMillis = 1_786_000_000_000L,
+                dedupeHash = "csv:hash-2",
+                status = TransactionStatus.CONFIRMED,
+            ),
+        )
+
+        val first = repo.importCsvTransactions(CsvImportRequest(items = items, saveMerchantRules = true)) as EditResult.Success
+        assertEquals(2, first.value.insertedCount)
+        assertEquals(0, first.value.skippedDuplicateCount)
+        assertEquals(2, repo.records().first().merchantRules.size)
+
+        // Wiederholter Import ueberspringt beide Dubletten atomar
+        val second = repo.importCsvTransactions(CsvImportRequest(items = items)) as EditResult.Success
+        assertEquals(0, second.value.insertedCount)
+        assertEquals(2, second.value.skippedDuplicateCount)
+
+        // Zukunftsdatum lehnt den gesamten Batch atomar ab
+        val badBatch = repo.importCsvTransactions(
+            CsvImportRequest(
+                items = listOf(
+                    CsvImportItem(
+                        amountCents = 500L,
+                        direction = TransactionDirection.EXPENSE,
+                        merchant = "Gueltig",
+                        category = SpendingKern.Categories.OTHER,
+                        day = today,
+                        timestampMillis = 1_786_100_000_000L,
+                        dedupeHash = "csv:hash-valid",
+                    ),
+                    CsvImportItem(
+                        amountCents = 500L,
+                        direction = TransactionDirection.EXPENSE,
+                        merchant = "Zukunft",
+                        category = SpendingKern.Categories.OTHER,
+                        day = today.plusDays(1),
+                        timestampMillis = 1_786_200_000_000L,
+                        dedupeHash = "csv:hash-future",
+                    ),
+                ),
+            ),
+        )
+        assertTrue(badBatch is EditResult.Failure)
+        assertEquals(2, repo.records().first().transactions.size)
     }
 }

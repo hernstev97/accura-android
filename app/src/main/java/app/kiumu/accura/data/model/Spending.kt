@@ -97,6 +97,42 @@ data class WeeklySpendingPoint(
 )
 
 @Serializable
+data class CategoryMonthlyDelta(
+    val category: String,
+    val currentCents: Long,
+    val previousMonthCents: Long? = null,
+    val deltaVsPreviousCents: Long? = null,
+    /** Fertige Prozent-Differenz vom Kern (`null`, wenn Vormonat 0 € oder nicht vorhanden). */
+    val deltaVsPreviousPercent: Int? = null,
+    val threeMonthAvgCents: Long? = null,
+    val deltaVsThreeMonthAvgCents: Long? = null,
+    /** Fertige Prozent-Differenz gegen den 3-Monats-Schnitt (`null`, wenn Schnitt 0 €). */
+    val deltaVsThreeMonthAvgPercent: Int? = null,
+    val isGroceries: Boolean = false,
+)
+
+@Serializable
+data class MonthlyComparison(
+    val previousMonth: CalendarMonth,
+    val hasPreviousMonthData: Boolean,
+    val previousExpensesCents: Long,
+    val expensesDeltaVsPreviousCents: Long? = null,
+    val expensesDeltaVsPreviousPercent: Int? = null,
+    val previousIncomeCents: Long,
+    val incomeDeltaVsPreviousCents: Long? = null,
+    val incomeDeltaVsPreviousPercent: Int? = null,
+    /** Anzahl der Vorgängermonate (1..3) mit bestätigten Buchungen. */
+    val threeMonthSampleCount: Int,
+    val threeMonthAvgExpensesCents: Long? = null,
+    val expensesDeltaVsThreeMonthAvgCents: Long? = null,
+    val expensesDeltaVsThreeMonthAvgPercent: Int? = null,
+    val threeMonthAvgIncomeCents: Long? = null,
+    val incomeDeltaVsThreeMonthAvgCents: Long? = null,
+    val incomeDeltaVsThreeMonthAvgPercent: Int? = null,
+    val categories: List<CategoryMonthlyDelta> = emptyList(),
+)
+
+@Serializable
 data class SpendingModel(
     val today: CalendarDay,
     val selectedMonth: CalendarMonth,
@@ -113,4 +149,5 @@ data class SpendingModel(
     val weeklyTotals: List<WeeklySpendingPoint>,
     val transactions: List<TransactionView>,
     val dismissedTransactions: List<TransactionView> = emptyList(),
+    val monthlyComparison: MonthlyComparison? = null,
 )

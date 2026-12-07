@@ -6,6 +6,8 @@ import app.kiumu.accura.data.AccountInputRequest
 import app.kiumu.accura.data.BudgetItemInputRequest
 import app.kiumu.accura.data.ConfirmDraftRequest
 import app.kiumu.accura.data.ConflictItem
+import app.kiumu.accura.data.CsvImportRequest
+import app.kiumu.accura.data.CsvImportSummary
 import app.kiumu.accura.data.DebtInputRequest
 import app.kiumu.accura.data.EditErrorCode
 import app.kiumu.accura.data.EditResult
@@ -1034,6 +1036,89 @@ class LocalFinanceRepository(
             } else {
                 EditResult.Success(RevolutIngestResult(id, inserted = true))
             }
+        }
+    }
+
+    override suspend fun importCsvTransactions(request: CsvImportRequest): EditResult<CsvImportSummary> {
+        if (request.items.isEmpty()) {
+            return EditResult.Success(CsvImportSummary(insertedCount = 0, skippedDuplicateCount = 0))
+        }
+        val currentToday = Instant.ofEpochMilli(clock.millis()).atZone(StevenZone).toLocalDate()
+        val nowMs = clock.millis()
+        val validated = request.items.mapIndexed { idx, item ->
+            if (item.day.isAfter(currentToday)) {
+                return EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "items.$idx.day", "Das Datum darf nicht in der Zukunft liegen.")
+            }
+            val amount = Validation.positiveCents(item.amountCents, "items.$idx.amountCents").getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+            val merchant = Validation.requiredText(item.merchant, "items.$idx.merchant", Validation.MAX_NAME_LENGTH).getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+            val category = Validation.requiredText(item.category, "items.$idx.category", Validation.MAX_CATEGORY_LENGTH).getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+            val dedupe = Validation.requiredText(item.dedupeHash, "items.$idx.dedupeHash", 128).getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+            val accountId = Validation.optionalText(item.accountId, "items.$idx.accountId", 128).getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+            val note = Validation.optionalText(item.note, "items.$idx.note", Validation.MAX_NOTE_LENGTH, allowNewlines = true).getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+            item.copy(
+                amountCents = amount,
+                merchant = merchant,
+                category = category,
+                dedupeHash = dedupe,
+                accountId = accountId,
+                note = note,
+            )
+        }
+
+        return db.withTransaction {
+            ensureSettingsExists()
+            val accountIds = dao.getAccounts().map { it.id }.toSet()
+            for ((idx, item) in validated.withIndex()) {
+                if (item.accountId != null && item.accountId !in accountIds) {
+                    return@withTransaction EditResult.Failure(
+                        EditErrorCode.INVALID_ARGUMENT,
+                        "items.$idx.accountId",
+                        "Konto nicht gefunden.",
+                    )
+                }
+            }
+            var inserted = 0
+            var skipped = 0
+            for (item in validated) {
+                val id = UUID.randomUUID().toString()
+                val rowId = dao.insertTransactionIgnore(
+                    TransactionEntity(
+                        id = id,
+                        amountCents = item.amountCents,
+                        direction = item.direction.wireName(),
+                        merchant = item.merchant,
+                        category = item.category,
+                        day = item.day.toString(),
+                        timestampMillis = item.timestampMillis,
+                        source = TransactionSource.CSV.wireName(),
+                        status = item.status.wireName(),
+                        dedupeHash = item.dedupeHash,
+                        accountId = item.accountId,
+                        note = item.note,
+                    ),
+                )
+                if (rowId == -1L) {
+                    skipped++
+                } else {
+                    inserted++
+                    if (request.saveMerchantRules) {
+                        upsertRuleInternal(item.merchant, item.category, item.direction, nowMs)
+                    }
+                }
+            }
+            EditResult.Success(CsvImportSummary(insertedCount = inserted, skippedDuplicateCount = skipped))
         }
     }
 

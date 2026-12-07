@@ -98,6 +98,9 @@ interface FinanceRepository {
     suspend fun ingestRevolutDraft(parsed: ParsedRevolutTransaction): EditResult<RevolutIngestResult> =
         EditResult.Failure(EditErrorCode.NOT_CONNECTED)
 
+    suspend fun importCsvTransactions(request: CsvImportRequest): EditResult<CsvImportSummary> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
     suspend fun exportJson(): EditResult<String> =
         EditResult.Failure(EditErrorCode.NOT_CONNECTED)
 

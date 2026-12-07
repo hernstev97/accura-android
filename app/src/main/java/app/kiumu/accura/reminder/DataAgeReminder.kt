@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -80,14 +81,14 @@ class AndroidDataAgeReminderController(context: Context) : DataAgeReminderContro
     override val state: StateFlow<DataAgeReminderState> = _state.asStateFlow()
 
     override fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, enabled) }
         _state.value = _state.value.copy(enabled = enabled)
         syncSchedule(enabled)
     }
 
     override fun setThresholdDays(days: Int) {
         val valid = if (days in DataAgeReminderEvaluator.SUPPORTED_THRESHOLDS) days else DEFAULT_THRESHOLD_DAYS
-        prefs.edit().putInt(KEY_THRESHOLD_DAYS, valid).apply()
+        prefs.edit { putInt(KEY_THRESHOLD_DAYS, valid) }
         _state.value = _state.value.copy(thresholdDays = valid)
         if (_state.value.enabled) {
             syncSchedule(true)
@@ -165,9 +166,9 @@ class DataAgeReminderWorker(
 
         if (DataAgeReminderEvaluator.shouldNotify(oldestDay, today, thresholdDays, lastNotified)) {
             postPrivacySafeNotification()
-            prefs.edit()
-                .putString(AndroidDataAgeReminderController.KEY_LAST_NOTIFIED_DAY, today.toString())
-                .apply()
+            prefs.edit {
+                putString(AndroidDataAgeReminderController.KEY_LAST_NOTIFIED_DAY, today.toString())
+            }
         }
         return Result.success()
     }
@@ -207,10 +208,17 @@ class DataAgeReminderWorker(
             .setContentIntent(pendingIntent)
             .build()
 
-        if (AndroidDataAgeReminderController.hasNotificationPermission(applicationContext)) {
-            runCatching {
+        val canNotify = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                applicationContext,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        if (canNotify) {
+            try {
                 NotificationManagerCompat.from(applicationContext)
                     .notify(AndroidDataAgeReminderController.NOTIFICATION_ID, notification)
+            } catch (_: SecurityException) {
+                // Berechtigung wurde zwischenzeitlich entzogen.
             }
         }
     }

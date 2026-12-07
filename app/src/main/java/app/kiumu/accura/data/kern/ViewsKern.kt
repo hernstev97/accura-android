@@ -131,6 +131,8 @@ object ViewsKern {
             pocketsTotal = d.metrics.pocketsTotal,
             availableUntilSalary = d.metrics.availableUntilSalary,
             dailyAllowance = d.metrics.dailyAllowance,
+            weeklyAllowance = d.metrics.weeklyAllowance,
+            daysUntilSalary = d.daysUntilSalary,
             freeMonthly = d.metrics.freeMonthly,
             bufferMonths = d.metrics.bufferMonths,
             netWorth = d.metrics.netWorth,

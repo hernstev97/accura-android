@@ -2,6 +2,8 @@ package app.kiumu.accura.ui
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelStore
@@ -50,10 +53,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.kiumu.accura.AppGraph
 import app.kiumu.accura.R
+import app.kiumu.accura.StevenZone
 import app.kiumu.accura.auth.Session
 import app.kiumu.accura.data.ConfirmDraftRequest
 import app.kiumu.accura.data.EditResult
 import app.kiumu.accura.data.ViewState
+import app.kiumu.accura.data.kern.CsvParseResult
+import app.kiumu.accura.data.kern.CsvTransactionParser
+import app.kiumu.accura.data.kern.SpendingKern
 import app.kiumu.accura.data.model.EditableRecords
 import app.kiumu.accura.data.model.HintItemStatus
 import app.kiumu.accura.data.model.TransactionStatus
@@ -81,6 +88,7 @@ import app.kiumu.accura.ui.screens.AccountEditSheet
 import app.kiumu.accura.ui.screens.AusgabenScreen
 import app.kiumu.accura.ui.screens.BudgetItemEditSheet
 import app.kiumu.accura.ui.screens.BudgetScreen
+import app.kiumu.accura.ui.screens.CsvImportSheet
 import app.kiumu.accura.ui.screens.DebugScreen
 import app.kiumu.accura.ui.screens.DebtBankStandSheet
 import app.kiumu.accura.ui.screens.DebtEditSheet
@@ -101,8 +109,10 @@ import app.kiumu.accura.ui.theme.AccuraTheme
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZonedDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private sealed interface QuickSheet {
     data object Settings : QuickSheet
@@ -112,6 +122,7 @@ private sealed interface QuickSheet {
     data class Debt(val id: String?) : QuickSheet
     data class DebtStand(val id: String, val suggestedCents: Long?) : QuickSheet
     data class Transaction(val existing: TransactionView?) : QuickSheet
+    data class CsvImport(val result: CsvParseResult) : QuickSheet
 }
 
 /**
@@ -271,6 +282,64 @@ private fun MainScaffold(graph: AppGraph) {
     val monthSpentCents = currentSpendingModel?.confirmedExpensesCents ?: 0L
 
     val canEdit = graph.finance.supportsEdits
+    val context = LocalContext.current
+    val csvUnrecognizedMsg = stringResource(R.string.csv_import_error_unrecognized)
+    val csvReadErrorMsg = stringResource(R.string.csv_import_error_read)
+    val csvImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("empty stream")
+                }
+            }
+            readResult.fold(
+                onSuccess = { bytes ->
+                    val existingInputs = records.transactions.map { tx ->
+                        SpendingKern.TransactionInput(
+                            id = tx.id,
+                            amountCents = tx.amountCents,
+                            direction = tx.direction,
+                            merchant = tx.merchant,
+                            category = tx.category,
+                            day = tx.day,
+                            timestampMillis = tx.timestampMillis,
+                            source = tx.source,
+                            status = tx.status,
+                            dedupeHash = tx.dedupeHash,
+                            accountId = tx.accountId,
+                            note = tx.note,
+                        )
+                    }
+                    val ruleInputs = records.merchantRules.map { rule ->
+                        SpendingKern.MerchantRuleInput(
+                            merchantPattern = rule.merchantPattern,
+                            category = rule.category,
+                            direction = rule.direction,
+                            updatedAtEpochMs = rule.updatedAtEpochMs,
+                        )
+                    }
+                    val parsed = withContext(Dispatchers.Default) {
+                        CsvTransactionParser.parseBytes(
+                            bytes = bytes,
+                            existingTransactions = existingInputs,
+                            merchantRules = ruleInputs,
+                            zoneId = StevenZone,
+                        )
+                    }
+                    if (!parsed.recognized) {
+                        showMessage(csvUnrecognizedMsg)
+                    } else {
+                        quickSheet = QuickSheet.CsvImport(parsed)
+                    }
+                },
+                onFailure = { showMessage(csvReadErrorMsg) },
+            )
+        }
+    }
     val navigateTo: (String) -> Unit = { dest ->
         navController.navigate(dest) { launchSingleTop = true }
     }
@@ -479,6 +548,21 @@ private fun MainScaffold(graph: AppGraph) {
                         null
                     },
                     onOpenRevolutSettings = if (canEdit) ({ navigateTo(EinstellungenRoute) }) else null,
+                    onImportCsv = if (canEdit) {
+                        {
+                            csvImportLauncher.launch(
+                                arrayOf(
+                                    "text/csv",
+                                    "text/comma-separated-values",
+                                    "application/csv",
+                                    "text/plain",
+                                    "*/*",
+                                ),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
             composable(Destination.Upcoming.route) {
@@ -622,6 +706,25 @@ private fun MainScaffold(graph: AppGraph) {
             repository = graph.finance,
             onDismiss = { quickSheet = null },
         )
+        is QuickSheet.CsvImport -> {
+            val resources = LocalResources.current
+            CsvImportSheet(
+                parseResult = sheet.result,
+                accounts = records.accounts,
+                today = today,
+                repository = graph.finance,
+                onDismiss = { quickSheet = null },
+                onImported = { summary ->
+                    quickSheet = null
+                    val msg = if (summary.skippedDuplicateCount > 0) {
+                        resources.getString(R.string.csv_import_success_with_dups, summary.insertedCount, summary.skippedDuplicateCount)
+                    } else {
+                        resources.getString(R.string.csv_import_success, summary.insertedCount)
+                    }
+                    showMessage(msg)
+                },
+            )
+        }
         null -> Unit
     }
 }

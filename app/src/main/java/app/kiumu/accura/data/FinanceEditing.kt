@@ -162,3 +162,26 @@ data class RevolutIngestResult(
     val transactionId: String?,
     val inserted: Boolean,
 )
+
+data class CsvImportItem(
+    val amountCents: Long,
+    val direction: TransactionDirection,
+    val merchant: String,
+    val category: String,
+    val day: LocalDate,
+    val timestampMillis: Long,
+    val dedupeHash: String,
+    val accountId: String? = null,
+    val note: String? = null,
+    val status: TransactionStatus = TransactionStatus.CONFIRMED,
+)
+
+data class CsvImportRequest(
+    val items: List<CsvImportItem>,
+    val saveMerchantRules: Boolean = false,
+)
+
+data class CsvImportSummary(
+    val insertedCount: Int,
+    val skippedDuplicateCount: Int,
+)

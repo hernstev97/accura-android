@@ -27,6 +27,7 @@ object DeriveKern {
         val pendingPayments: Metric,
         val availableUntilSalary: Metric,
         val dailyAllowance: Metric,
+        val weeklyAllowance: Metric,
         val freeMonthly: Metric,
         val bufferMonths: Metric,
         val netWorth: Metric,
@@ -244,6 +245,55 @@ object DeriveKern {
             }
         }
 
+        val weeklyAllowance = when {
+            nextSalary == null -> MetricFactory.unavailable(
+                key = "weeklyAllowance",
+                unit = MetricUnit.CENTS,
+                kind = MetricKind.CALCULATED,
+                reason = SALARY_MISSING_REASON,
+                today = today,
+                steps = salaryMissingSteps(),
+            )
+            availableUntilSalary.value == null -> MetricFactory.unavailable(
+                key = "weeklyAllowance",
+                unit = MetricUnit.CENTS,
+                kind = MetricKind.CALCULATED,
+                reason = availableUntilSalary.reason ?: "Nicht berechenbar.",
+                today = today,
+            )
+            daysUntilSalary == null || daysUntilSalary < 1 -> MetricFactory.unavailable(
+                key = "weeklyAllowance",
+                unit = MetricUnit.CENTS,
+                kind = MetricKind.CALCULATED,
+                reason = "Kein Zeitraum bis zum nächsten Gehalt.",
+                today = today,
+            )
+            else -> {
+                val breakdown = AllowanceKern.calculate(availableUntilSalary.value, daysUntilSalary)
+                val value = breakdown?.weeklyCents ?: 0L
+                val resultLabel = when {
+                    breakdown?.isNegative == true -> "Kein Spielraum (im Minus)"
+                    breakdown?.isPartialWeek == true -> "Restrahmen bis Gehalt (< 7 Tage)"
+                    else -> "Pro Woche (7 Tage), abgerundet"
+                }
+                MetricFactory.metric(
+                    key = "weeklyAllowance",
+                    unit = MetricUnit.CENTS,
+                    kind = MetricKind.CALCULATED,
+                    today = today,
+                    value = value,
+                    status = availableUntilSalary.status,
+                    reason = availableUntilSalary.reason,
+                    oldestDataDay = availableUntilSalary.oldestDataDay,
+                    steps = listOf(
+                        MetricFactory.Steps.start("Bis Gehalt verfügbar", cents = availableUntilSalary.value),
+                        MetricFactory.Steps.note("Tage bis zum Gehalt", count = daysUntilSalary),
+                        MetricFactory.Steps.result(resultLabel, cents = value),
+                    ),
+                )
+            }
+        }
+
         val ratesCents = debtAggregates.monthlyRatesCents
         val freeMonthly = if (input.incomeCents == null) {
             MetricFactory.unavailable(
@@ -383,6 +433,7 @@ object DeriveKern {
                 pendingPayments = pendingPayments,
                 availableUntilSalary = availableUntilSalary,
                 dailyAllowance = dailyAllowance,
+                weeklyAllowance = weeklyAllowance,
                 freeMonthly = freeMonthly,
                 bufferMonths = bufferMonths,
                 netWorth = netWorth,
