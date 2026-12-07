@@ -81,6 +81,7 @@ class AusgabenScreenshotTest {
                     onEditTransaction = {},
                     onConfirmDraft = { _, _, _ -> },
                     onDismissDraft = {},
+                    onImportCsv = {},
                 )
             }
         }
@@ -99,6 +100,7 @@ class AusgabenScreenshotTest {
                     onEditTransaction = {},
                     onConfirmDraft = { _, _, _ -> },
                     onDismissDraft = {},
+                    onImportCsv = {},
                 )
             }
         }
@@ -118,6 +120,7 @@ class AusgabenScreenshotTest {
                     onEditTransaction = {},
                     onConfirmDraft = { _, _, _ -> },
                     onDismissDraft = {},
+                    onImportCsv = {},
                 )
             }
         }
@@ -136,6 +139,7 @@ class AusgabenScreenshotTest {
                     onEditTransaction = {},
                     onConfirmDraft = { _, _, _ -> },
                     onDismissDraft = {},
+                    onImportCsv = {},
                 )
             }
         }
@@ -151,6 +155,7 @@ class AusgabenScreenshotTest {
                     onRetry = {},
                     onAddTransaction = {},
                     onOpenRevolutSettings = {},
+                    onImportCsv = {},
                 )
             }
         }
@@ -279,6 +284,7 @@ class AusgabenScreenshotTest {
                     onEditTransaction = {},
                     onConfirmDraft = { _, _, _ -> },
                     onDismissDraft = {},
+                    onImportCsv = {},
                 )
             }
         }
@@ -298,6 +304,7 @@ class AusgabenScreenshotTest {
                     onEditTransaction = {},
                     onConfirmDraft = { _, _, _ -> },
                     onDismissDraft = {},
+                    onImportCsv = {},
                 )
             }
         }
