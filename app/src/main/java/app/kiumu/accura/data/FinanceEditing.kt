@@ -12,6 +12,10 @@ import app.kiumu.accura.data.model.EditablePocket
 import app.kiumu.accura.data.model.EditableSettings
 import app.kiumu.accura.data.model.EditableStand
 import app.kiumu.accura.data.model.Necessity
+import app.kiumu.accura.data.model.TransactionDirection
+import app.kiumu.accura.data.model.TransactionSource
+import app.kiumu.accura.data.model.TransactionStatus
+import app.kiumu.accura.data.model.TransactionView
 import java.time.LocalDate
 
 enum class EditErrorCode {
@@ -128,4 +132,33 @@ data class RecordStandsRequest(
 data class StandRecordSummary(
     val day: LocalDate,
     val count: Int,
+)
+
+data class TransactionInputRequest(
+    val id: String? = null,
+    val amountCents: Long,
+    val direction: TransactionDirection,
+    val merchant: String,
+    val category: String,
+    val day: LocalDate,
+    val timestampMillis: Long? = null,
+    val source: TransactionSource = TransactionSource.MANUAL,
+    val status: TransactionStatus = TransactionStatus.CONFIRMED,
+    val accountId: String? = null,
+    val note: String? = null,
+    val saveMerchantRule: Boolean = false,
+    val expected: TransactionView? = null,
+)
+
+data class ConfirmDraftRequest(
+    val transactionId: String,
+    val category: String,
+    val direction: TransactionDirection? = null,
+    val merchant: String? = null,
+    val saveMerchantRule: Boolean = false,
+)
+
+data class RevolutIngestResult(
+    val transactionId: String?,
+    val inserted: Boolean,
 )

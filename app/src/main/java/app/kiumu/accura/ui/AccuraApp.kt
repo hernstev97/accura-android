@@ -46,9 +46,12 @@ import androidx.navigation.compose.rememberNavController
 import app.kiumu.accura.AppGraph
 import app.kiumu.accura.R
 import app.kiumu.accura.auth.Session
+import app.kiumu.accura.data.ConfirmDraftRequest
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.EditableRecords
 import app.kiumu.accura.data.model.HintItemStatus
+import app.kiumu.accura.data.model.TransactionStatus
+import app.kiumu.accura.data.model.TransactionView
 import app.kiumu.accura.data.todayFlow
 import app.kiumu.accura.nextWithData
 import app.kiumu.accura.ui.anmeldung.SignInScreen
@@ -67,6 +70,7 @@ import app.kiumu.accura.ui.navigation.HinweiseRoute
 import app.kiumu.accura.ui.navigation.StaendeRoute
 import app.kiumu.accura.ui.navigation.VerwaltenRoute
 import app.kiumu.accura.ui.screens.AccountEditSheet
+import app.kiumu.accura.ui.screens.AusgabenScreen
 import app.kiumu.accura.ui.screens.BudgetItemEditSheet
 import app.kiumu.accura.ui.screens.BudgetScreen
 import app.kiumu.accura.ui.screens.DebugScreen
@@ -80,11 +84,13 @@ import app.kiumu.accura.ui.screens.PocketEditSheet
 import app.kiumu.accura.ui.screens.OverviewScreen
 import app.kiumu.accura.ui.screens.SettingsEditSheet
 import app.kiumu.accura.ui.screens.StaendeScreen
+import app.kiumu.accura.ui.screens.TransactionEditSheet
 import app.kiumu.accura.ui.screens.UpcomingScreen
 import app.kiumu.accura.ui.screens.VerwaltenScreen
 import app.kiumu.accura.ui.screens.ViewStateViewModel
 import app.kiumu.accura.ui.theme.AccuraTheme
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -96,6 +102,7 @@ private sealed interface QuickSheet {
     data class BudgetItem(val id: String?) : QuickSheet
     data class Debt(val id: String?) : QuickSheet
     data class DebtStand(val id: String, val suggestedCents: Long?) : QuickSheet
+    data class Transaction(val existing: TransactionView?) : QuickSheet
 }
 
 /**
@@ -193,10 +200,23 @@ private fun MainScaffold(graph: AppGraph) {
         ?.filter { it.status != HintItemStatus.WAIVED }
         ?.distinctBy { it.id }
         ?.size ?: 0
+    val currentMonth = remember(today) { YearMonth.from(today) }
+    val currentSpendingFlow = remember(currentMonth, today, graph.finance) { graph.finance.spending(currentMonth, today) }
+    val currentSpendingState by currentSpendingFlow.collectAsStateWithLifecycle(initialValue = ViewState.Loading)
+    val currentSpendingModel = (currentSpendingState as? ViewState.Data)?.model
+    val pendingDraftsCount = currentSpendingModel?.draftCount ?: 0
+    val monthSpentCents = currentSpendingModel?.confirmedExpensesCents ?: 0L
 
     val canEdit = graph.finance.supportsEdits
     val navigateTo: (String) -> Unit = { dest ->
         navController.navigate(dest) { launchSingleTop = true }
+    }
+    val navigateToTab: (Destination) -> Unit = { destination ->
+        navController.navigate(destination.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
 
     Scaffold(
@@ -309,13 +329,7 @@ private fun MainScaffold(graph: AppGraph) {
                             selected = destination == current,
                             label = stringResource(destination.label),
                             icon = destination.icon,
-                            onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navigateToTab(destination) },
                         )
                     },
                 )
@@ -336,10 +350,62 @@ private fun MainScaffold(graph: AppGraph) {
                         onStartErsterfassung = if (canEdit) ({ navigateTo(ErsterfassungRoute) }) else null,
                         openHintsCount = if (canEdit) openHintsCount else 0,
                         onOpenHints = if (canEdit) ({ navigateTo(HinweiseRoute) }) else null,
+                        pendingDraftsCount = if (canEdit) pendingDraftsCount else 0,
+                        monthSpentCents = if (canEdit) monthSpentCents else 0L,
+                        onOpenSpending = if (canEdit) ({ navigateToTab(Destination.Spending) }) else null,
                         onEditAccount = if (canEdit) ({ id -> quickSheet = QuickSheet.Account(id) }) else null,
                         onEditPocket = if (canEdit) ({ id -> quickSheet = QuickSheet.Pocket(id) }) else null,
                     )
                 }
+            }
+            composable(Destination.Spending.route) {
+                var selectedMonthRaw by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
+                val selectedMonth = runCatching { YearMonth.parse(selectedMonthRaw) }.getOrDefault(YearMonth.from(today))
+                val spendingFlow = remember(selectedMonth, today, graph.finance) {
+                    graph.finance.spending(selectedMonth, today)
+                }
+                val spendingState by spendingFlow.collectAsStateWithLifecycle(initialValue = ViewState.Loading)
+                AusgabenScreen(
+                    state = spendingState,
+                    onRetry = { selectedMonthRaw = selectedMonth.toString() },
+                    onSelectMonth = { selectedMonthRaw = it.toString() },
+                    onAddTransaction = if (canEdit) ({ quickSheet = QuickSheet.Transaction(null) }) else null,
+                    onEditTransaction = if (canEdit) ({ tx -> quickSheet = QuickSheet.Transaction(tx) }) else null,
+                    onConfirmDraft = if (canEdit) {
+                        { id, category, rememberRule ->
+                            scope.launch {
+                                graph.finance.confirmTransactionDraft(
+                                    ConfirmDraftRequest(
+                                        transactionId = id,
+                                        category = category,
+                                        saveMerchantRule = rememberRule,
+                                    ),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onDismissDraft = if (canEdit) {
+                        { tx ->
+                            scope.launch {
+                                graph.finance.setTransactionStatus(tx.id, TransactionStatus.DISMISSED, tx)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onRestoreTransaction = if (canEdit) {
+                        { tx ->
+                            scope.launch {
+                                graph.finance.setTransactionStatus(tx.id, TransactionStatus.CONFIRMED, tx)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onOpenRevolutSettings = if (canEdit) ({ navigateTo(EinstellungenRoute) }) else null,
+                )
             }
             composable(Destination.Upcoming.route) {
                 ViewRoute(graph, graph.finance::upcoming) { state, retry ->
@@ -418,6 +484,7 @@ private fun MainScaffold(graph: AppGraph) {
                     onOpenManage = { navigateTo(VerwaltenRoute) },
                     onOpenDebug = { navigateTo(DebugRoute) },
                     onShowMessage = showMessage,
+                    revolutReader = graph.revolutReader,
                 )
             }
             composable(DebugRoute) {
@@ -426,6 +493,7 @@ private fun MainScaffold(graph: AppGraph) {
                         tools = it,
                         repository = if (canEdit) graph.finance else null,
                         today = today,
+                        nowMillis = graph.clock::millis,
                     )
                 }
             }
@@ -471,6 +539,13 @@ private fun MainScaffold(graph: AppGraph) {
                 onDismiss = { quickSheet = null },
             )
         }
+        is QuickSheet.Transaction -> TransactionEditSheet(
+            existing = sheet.existing,
+            accounts = records.accounts,
+            today = today,
+            repository = graph.finance,
+            onDismiss = { quickSheet = null },
+        )
         null -> Unit
     }
 }

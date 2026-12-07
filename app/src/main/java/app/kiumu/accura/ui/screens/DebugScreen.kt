@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,14 +25,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiumu.accura.DebugScenario
 import app.kiumu.accura.DebugTools
 import app.kiumu.accura.R
+import app.kiumu.accura.StevenZone
+import app.kiumu.accura.data.EditResult
 import app.kiumu.accura.data.FinanceRepository
+import app.kiumu.accura.data.kern.RevolutNotificationParser
 import app.kiumu.accura.ui.katalog.Abschnitt
 import app.kiumu.accura.ui.katalog.Ansicht
+import app.kiumu.accura.ui.katalog.Kachel
 import app.kiumu.accura.ui.katalog.KatalogInhalt
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** Verstecktes Debug-Menü: Szenario/Beispieldaten wählen, darunter der Bausteinkatalog. */
+private data class DebugRevolutSample(
+    val labelRes: Int,
+    val title: String,
+    val text: String,
+)
+
+private val debugRevolutSamples = listOf(
+    DebugRevolutSample(R.string.debug_revolut_sample_1, "Kartenzahlung", "Du hast 14,50 € bei REWE bezahlt"),
+    DebugRevolutSample(R.string.debug_revolut_sample_2, "Card payment", "Paid €19.90 at Cinema"),
+    DebugRevolutSample(R.string.debug_revolut_sample_3, "Geldeingang", "Du hast 250,00 € von Person A erhalten"),
+    DebugRevolutSample(R.string.debug_revolut_sample_4, "Refund", "Refund of €12.99 from Buchladen"),
+    DebugRevolutSample(R.string.debug_revolut_sample_5, "Kartenzahlung", "Du hast 14,50 € bei REWE bezahlt"),
+)
+
+/** Verstecktes Debug-Menü: Szenario/Beispieldaten wählen, Push-Simulator, darunter der Bausteinkatalog. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DebugScreen(
@@ -39,11 +58,35 @@ fun DebugScreen(
     modifier: Modifier = Modifier,
     repository: FinanceRepository? = null,
     today: LocalDate = LocalDate.now(),
+    nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     val current by tools.scenario.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var confirmLoadSample by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var simulatorStatus by remember { mutableStateOf<String?>(null) }
+    val resultTemplate = stringResource(R.string.debug_revolut_result)
+
+    suspend fun sendSamples(samples: List<DebugRevolutSample>) {
+        val repo = repository ?: return
+        val baseMs = nowMillis()
+        var inserted = 0
+        var duplicates = 0
+        for (sample in samples) {
+            val parsed = RevolutNotificationParser.parse(
+                title = sample.title,
+                text = sample.text,
+                postTimeMillis = baseMs,
+                zoneId = StevenZone,
+            ) ?: continue
+            val res = repo.ingestRevolutDraft(parsed)
+            if (res is EditResult.Success) {
+                if (res.value.inserted) inserted++ else duplicates++
+            }
+        }
+        simulatorStatus = String.format(resultTemplate, inserted, duplicates)
+    }
+
     Ansicht(banner = {}, modifier = modifier) {
         if (tools.supportsScenarios) {
             Abschnitt(stringResource(R.string.debug_scenario))
@@ -66,6 +109,27 @@ fun DebugScreen(
                 onClick = { confirmClear = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.settings_clear_all)) }
+        }
+        if (repository != null) {
+            Abschnitt(
+                title = stringResource(R.string.debug_revolut_section),
+                untertitel = stringResource(R.string.debug_revolut_subtitle),
+            )
+            Button(
+                onClick = { scope.launch { sendSamples(debugRevolutSamples) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.debug_revolut_send_all)) }
+            debugRevolutSamples.forEach { sample ->
+                OutlinedButton(
+                    onClick = { scope.launch { sendSamples(listOf(sample)) } },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(sample.labelRes)) }
+            }
+            simulatorStatus?.let { status ->
+                Kachel(modifier = Modifier.fillMaxWidth()) {
+                    Text(status, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
         KatalogInhalt()
     }

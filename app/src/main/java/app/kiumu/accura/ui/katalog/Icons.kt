@@ -101,3 +101,21 @@ val ImportIcon: ImageVector = icon(
     "Import",
     "M9,16h6v-6h4l-7,-7 -7,7h4zM5,18v2h14v-2H5z",
 )
+
+/** Beleg / Tägliche Ausgaben. */
+val ReceiptIcon: ImageVector = icon(
+    "Receipt",
+    "M19.5,3.5L18,2l-1.5,1.5L15,2l-1.5,1.5L12,2l-1.5,1.5L9,2 7.5,3.5 6,2 4.5,3.5 3,2v20l1.5,-1.5L6,22l1.5,-1.5L9,22l1.5,-1.5L12,22l1.5,-1.5L15,22l1.5,-1.5L18,22l1.5,-1.5L21,22V2l-1.5,1.5zM19,19.09H5V4.91h14v14.18zM6,15h12v2H6zM6,11h12v2H6zM6,7h12v2H6z",
+)
+
+/** Glocke / Benachrichtigungs-Mitleser. */
+val NotificationsIcon: ImageVector = icon(
+    "Notifications",
+    "M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z",
+)
+
+/** Plus / Neue Buchung erfassen. */
+val AddIcon: ImageVector = icon(
+    "Add",
+    "M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+)

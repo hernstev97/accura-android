@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.kiumu.accura.StevenZone
 import app.kiumu.accura.data.AccountInputRequest
 import app.kiumu.accura.data.BudgetItemInputRequest
+import app.kiumu.accura.data.ConfirmDraftRequest
 import app.kiumu.accura.data.ConflictItem
 import app.kiumu.accura.data.DebtInputRequest
 import app.kiumu.accura.data.EditErrorCode
@@ -13,7 +14,9 @@ import app.kiumu.accura.data.FinanceRepository
 import app.kiumu.accura.data.HouseholdMemberInputRequest
 import app.kiumu.accura.data.PocketInputRequest
 import app.kiumu.accura.data.RecordStandsRequest
+import app.kiumu.accura.data.RevolutIngestResult
 import app.kiumu.accura.data.StandRecordSummary
+import app.kiumu.accura.data.TransactionInputRequest
 import app.kiumu.accura.data.UpdateSettingsRequest
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.kern.Amortization
@@ -29,15 +32,20 @@ import app.kiumu.accura.data.kern.ExportCodec
 import app.kiumu.accura.data.kern.ExportDebt
 import app.kiumu.accura.data.kern.ExportDebtBalance
 import app.kiumu.accura.data.kern.ExportHouseholdMember
+import app.kiumu.accura.data.kern.ExportMerchantRule
 import app.kiumu.accura.data.kern.ExportPocket
 import app.kiumu.accura.data.kern.ExportPocketBalance
 import app.kiumu.accura.data.kern.ExportSettings
 import app.kiumu.accura.data.kern.ExportSnapshot
+import app.kiumu.accura.data.kern.ExportTransaction
 import app.kiumu.accura.data.kern.FinanceInput
 import app.kiumu.accura.data.kern.Fixtures
 import app.kiumu.accura.data.kern.HintsKern
 import app.kiumu.accura.data.kern.LoanTermsInput
+import app.kiumu.accura.data.kern.ParsedRevolutTransaction
 import app.kiumu.accura.data.kern.PocketInput
+import app.kiumu.accura.data.kern.RevolutNotificationParser
+import app.kiumu.accura.data.kern.SpendingKern
 import app.kiumu.accura.data.kern.StandInput
 import app.kiumu.accura.data.kern.Validation
 import app.kiumu.accura.data.kern.Validation.toFailure
@@ -59,13 +67,20 @@ import app.kiumu.accura.data.model.EditableRecords
 import app.kiumu.accura.data.model.EditableSettings
 import app.kiumu.accura.data.model.EditableStand
 import app.kiumu.accura.data.model.HintsModel
+import app.kiumu.accura.data.model.MerchantRuleView
 import app.kiumu.accura.data.model.Necessity
 import app.kiumu.accura.data.model.OverviewModel
+import app.kiumu.accura.data.model.SpendingModel
+import app.kiumu.accura.data.model.TransactionDirection
+import app.kiumu.accura.data.model.TransactionSource
+import app.kiumu.accura.data.model.TransactionStatus
+import app.kiumu.accura.data.model.TransactionView
 import app.kiumu.accura.data.model.UpcomingModel
 import app.kiumu.accura.data.toViewState
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -92,6 +107,8 @@ class LocalFinanceRepository(
         val debts: List<DebtEntity>,
         val debtBalances: List<DebtBalanceEntity>,
         val householdMembers: List<HouseholdMemberEntity>,
+        val transactions: List<TransactionEntity>,
+        val merchantRules: List<MerchantRuleEntity>,
     )
 
     private val tablesFlow: Flow<SnapshotTables> = combine(
@@ -104,6 +121,8 @@ class LocalFinanceRepository(
         dao.observeDebts(),
         dao.observeDebtBalances(),
         dao.observeHouseholdMembers(),
+        dao.observeTransactions(),
+        dao.observeMerchantRules(),
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         SnapshotTables(
@@ -116,6 +135,8 @@ class LocalFinanceRepository(
             debts = values[6] as List<DebtEntity>,
             debtBalances = values[7] as List<DebtBalanceEntity>,
             householdMembers = values[8] as List<HouseholdMemberEntity>,
+            transactions = values[9] as List<TransactionEntity>,
+            merchantRules = values[10] as List<MerchantRuleEntity>,
         )
     }
 
@@ -232,6 +253,19 @@ class LocalFinanceRepository(
         tablesFlow.map<SnapshotTables, ViewState<HintsModel>> { ViewState.Data(ViewsKern.buildHints(toFinanceInput(it, today))) }
             .catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
+    override fun spending(month: YearMonth, today: LocalDate): Flow<ViewState<SpendingModel>> =
+        tablesFlow.map<SnapshotTables, ViewState<SpendingModel>> { tables ->
+            val model = SpendingKern.buildSpending(
+                SpendingKern.SpendingInput(
+                    today = today,
+                    selectedMonth = month,
+                    transactions = tables.transactions.map { it.toKernInput() },
+                    budgetItems = tables.budgetItems.map { it.toKernInput() },
+                ),
+            )
+            if (model.isEmpty) ViewState.Empty else ViewState.Data(model)
+        }.catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
+
     override fun debtSchedule(debtId: String, today: LocalDate): Flow<ViewState<DebtScheduleModel?>> =
         tablesFlow.map<SnapshotTables, ViewState<DebtScheduleModel?>> {
             ViewState.Data(ViewsKern.buildDebtSchedule(toFinanceInput(it, today), debtId))
@@ -270,6 +304,8 @@ class LocalFinanceRepository(
                 householdMembers = tables.householdMembers.map {
                     EditableHouseholdMember(it.id, it.label, it.dailyKcal, it.active)
                 },
+                transactions = tables.transactions.map { it.toView() },
+                merchantRules = tables.merchantRules.map { it.toView() },
             )
         }
 
@@ -844,6 +880,177 @@ class LocalFinanceRepository(
         EditResult.Success(Unit)
     }
 
+    override suspend fun saveTransaction(request: TransactionInputRequest): EditResult<String> {
+        val amount = Validation.positiveCents(request.amountCents, "amountCents").getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val merchant = Validation.requiredText(request.merchant, "merchant", Validation.MAX_NAME_LENGTH).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val category = Validation.requiredText(request.category, "category", Validation.MAX_CATEGORY_LENGTH).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val accountId = Validation.optionalText(request.accountId, "accountId", 128).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val note = Validation.optionalText(request.note, "note", Validation.MAX_NOTE_LENGTH, allowNewlines = true).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+
+        return db.withTransaction {
+            ensureSettingsExists()
+            if (accountId != null && dao.getAccount(accountId) == null) {
+                return@withTransaction EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "accountId", "Konto nicht gefunden.")
+            }
+            val id = request.id ?: UUID.randomUUID().toString()
+            val existing = request.id?.let { dao.getTransaction(it) }
+            if (request.id != null && existing == null) {
+                return@withTransaction EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "id", "Buchung nicht gefunden.")
+            }
+            if (existing != null && request.expected != null && existing.toView() != request.expected) {
+                return@withTransaction conflict("transaction", id, existing.merchant)
+            }
+            val nowMs = clock.millis()
+            val ts = request.timestampMillis ?: existing?.timestampMillis ?: nowMs
+            val dedupeHash = existing?.dedupeHash ?: when (request.source) {
+                TransactionSource.REVOLUT_PUSH -> RevolutNotificationParser.computeDedupeHash(
+                    merchant = merchant,
+                    amountCents = amount,
+                    direction = request.direction,
+                    timestampMillis = ts,
+                )
+                TransactionSource.MANUAL, TransactionSource.CSV -> "manual:$id"
+            }
+            dao.upsertTransaction(
+                TransactionEntity(
+                    id = id,
+                    amountCents = amount,
+                    direction = request.direction.wireName(),
+                    merchant = merchant,
+                    category = category,
+                    day = request.day.toString(),
+                    timestampMillis = ts,
+                    source = (existing?.let { wireTransactionSource(it.source) } ?: request.source).wireName(),
+                    status = request.status.wireName(),
+                    dedupeHash = dedupeHash,
+                    accountId = accountId,
+                    note = note,
+                ),
+            )
+            if (request.saveMerchantRule) {
+                upsertRuleInternal(merchant, category, request.direction, nowMs)
+            }
+            EditResult.Success(id)
+        }
+    }
+
+    override suspend fun confirmTransactionDraft(request: ConfirmDraftRequest): EditResult<Unit> {
+        val category = Validation.requiredText(request.category, "category", Validation.MAX_CATEGORY_LENGTH).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val merchantOverride = request.merchant?.let {
+            Validation.requiredText(it, "merchant", Validation.MAX_NAME_LENGTH).getOrElse { ex ->
+                return (ex as Validation.ValidationException).toFailure()
+            }
+        }
+        return db.withTransaction {
+            val existing = dao.getTransaction(request.transactionId)
+                ?: return@withTransaction EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "transactionId", "Buchung nicht gefunden.")
+            val finalMerchant = merchantOverride ?: existing.merchant
+            val finalDirection = request.direction ?: wireTransactionDirection(existing.direction)
+            dao.upsertTransaction(
+                existing.copy(
+                    merchant = finalMerchant,
+                    category = category,
+                    direction = finalDirection.wireName(),
+                    status = TransactionStatus.CONFIRMED.wireName(),
+                ),
+            )
+            if (request.saveMerchantRule) {
+                upsertRuleInternal(finalMerchant, category, finalDirection, clock.millis())
+            }
+            EditResult.Success(Unit)
+        }
+    }
+
+    override suspend fun setTransactionStatus(
+        id: String,
+        status: TransactionStatus,
+        expected: TransactionView?,
+    ): EditResult<Unit> = db.withTransaction {
+        val existing = dao.getTransaction(id)
+            ?: return@withTransaction EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "id", "Buchung nicht gefunden.")
+        if (expected != null && existing.toView() != expected) {
+            return@withTransaction conflict("transaction", id, existing.merchant)
+        }
+        if (existing.status != status.wireName()) {
+            dao.upsertTransaction(existing.copy(status = status.wireName()))
+        }
+        EditResult.Success(Unit)
+    }
+
+    override suspend fun ingestRevolutDraft(parsed: ParsedRevolutTransaction): EditResult<RevolutIngestResult> {
+        val amount = Validation.positiveCents(parsed.amountCents, "amountCents").getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val merchant = Validation.requiredText(parsed.merchant, "merchant", Validation.MAX_NAME_LENGTH).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        val dedupe = Validation.requiredText(parsed.dedupeHash, "dedupeHash", 128).getOrElse { ex ->
+            return (ex as Validation.ValidationException).toFailure()
+        }
+        return db.withTransaction {
+            ensureSettingsExists()
+            val existing = dao.getTransactionByDedupeHash(dedupe)
+            if (existing != null) {
+                return@withTransaction EditResult.Success(RevolutIngestResult(existing.id, inserted = false))
+            }
+            val rules = dao.getMerchantRules().map { it.toKernInput() }
+            val suggestedCategory = SpendingKern.suggestCategoryForNotification(merchant, parsed.direction, rules)
+            val id = UUID.randomUUID().toString()
+            val rowId = dao.insertTransactionIgnore(
+                TransactionEntity(
+                    id = id,
+                    amountCents = amount,
+                    direction = parsed.direction.wireName(),
+                    merchant = merchant,
+                    category = suggestedCategory,
+                    day = parsed.day.toString(),
+                    timestampMillis = parsed.timestampMillis,
+                    source = TransactionSource.REVOLUT_PUSH.wireName(),
+                    status = TransactionStatus.DRAFT.wireName(),
+                    dedupeHash = dedupe,
+                    accountId = null,
+                    note = null,
+                ),
+            )
+            if (rowId == -1L) {
+                val winner = dao.getTransactionByDedupeHash(dedupe)
+                EditResult.Success(RevolutIngestResult(winner?.id, inserted = false))
+            } else {
+                EditResult.Success(RevolutIngestResult(id, inserted = true))
+            }
+        }
+    }
+
+    private suspend fun upsertRuleInternal(
+        merchant: String,
+        category: String,
+        direction: TransactionDirection,
+        nowMs: Long,
+    ) {
+        val pattern = SpendingKern.normalizeMerchantPattern(merchant)
+        if (pattern.isEmpty()) return
+        dao.upsertMerchantRule(
+            MerchantRuleEntity(
+                merchantPattern = pattern,
+                category = category,
+                direction = direction.wireName(),
+                updatedAtEpochMs = nowMs,
+            ),
+        )
+    }
+
     override suspend fun exportJson(): EditResult<String> = runCatching {
         val snapshot = db.withTransaction {
             val settings = dao.getSettings()
@@ -855,6 +1062,8 @@ class LocalFinanceRepository(
             val debts = dao.getDebts()
             val debtBalances = dao.getDebtBalances()
             val members = dao.getHouseholdMembers()
+            val transactions = dao.getTransactions()
+            val merchantRules = dao.getMerchantRules()
 
             ExportSnapshot(
                 formatVersion = EXPORT_FORMAT_VERSION,
@@ -916,6 +1125,30 @@ class LocalFinanceRepository(
                     ExportDebtBalance(it.debtId, LocalDate.parse(it.day), it.balanceCents, it.payoffQuoteCents, it.recordedAtEpochMs)
                 },
                 householdMembers = members.map { ExportHouseholdMember(it.id, it.label, it.dailyKcal, it.active) },
+                transactions = transactions.map {
+                    ExportTransaction(
+                        id = it.id,
+                        amountCents = it.amountCents,
+                        direction = wireTransactionDirection(it.direction),
+                        merchant = it.merchant,
+                        category = it.category,
+                        day = LocalDate.parse(it.day),
+                        timestampMillis = it.timestampMillis,
+                        source = wireTransactionSource(it.source),
+                        status = wireTransactionStatus(it.status),
+                        dedupeHash = it.dedupeHash,
+                        accountId = it.accountId,
+                        note = it.note,
+                    )
+                },
+                merchantRules = merchantRules.map {
+                    ExportMerchantRule(
+                        merchantPattern = it.merchantPattern,
+                        category = it.category,
+                        direction = wireTransactionDirection(it.direction),
+                        updatedAtEpochMs = it.updatedAtEpochMs,
+                    )
+                },
             )
         }
         ExportCodec.encode(snapshot)
@@ -1001,6 +1234,30 @@ class LocalFinanceRepository(
                     DebtBalanceEntity(debtId = it.debtId, day = it.day.toString(), balanceCents = it.balanceCents, payoffQuoteCents = it.payoffQuoteCents, recordedAtEpochMs = it.recordedAt)
                 },
                 householdMembers = snapshot.householdMembers.map { HouseholdMemberEntity(it.id, it.label, it.dailyKcal, it.active) },
+                transactions = snapshot.transactions.map {
+                    TransactionEntity(
+                        id = it.id,
+                        amountCents = it.amountCents,
+                        direction = it.direction.wireName(),
+                        merchant = it.merchant,
+                        category = it.category,
+                        day = it.day.toString(),
+                        timestampMillis = it.timestampMillis,
+                        source = it.source.wireName(),
+                        status = it.status.wireName(),
+                        dedupeHash = it.dedupeHash,
+                        accountId = it.accountId,
+                        note = it.note,
+                    )
+                },
+                merchantRules = snapshot.merchantRules.map {
+                    MerchantRuleEntity(
+                        merchantPattern = it.merchantPattern,
+                        category = it.category,
+                        direction = it.direction.wireName(),
+                        updatedAtEpochMs = it.updatedAtEpochMs,
+                    )
+                },
             )
         }.fold(
             onSuccess = { EditResult.Success(Unit) },
@@ -1100,6 +1357,30 @@ class LocalFinanceRepository(
             householdMembers = listOf(
                 HouseholdMemberEntity(id = "member-1", label = "Person 1", dailyKcal = 2_200, active = true),
             ),
+            transactions = Fixtures.liveSampleTransactions(today).map {
+                TransactionEntity(
+                    id = it.id,
+                    amountCents = it.amountCents,
+                    direction = it.direction.wireName(),
+                    merchant = it.merchant,
+                    category = it.category,
+                    day = it.day.toString(),
+                    timestampMillis = it.timestampMillis,
+                    source = it.source.wireName(),
+                    status = it.status.wireName(),
+                    dedupeHash = it.dedupeHash,
+                    accountId = it.accountId,
+                    note = it.note,
+                )
+            },
+            merchantRules = Fixtures.liveSampleMerchantRules(today).map {
+                MerchantRuleEntity(
+                    merchantPattern = it.merchantPattern,
+                    category = it.category,
+                    direction = it.direction.wireName(),
+                    updatedAtEpochMs = it.updatedAtEpochMs,
+                )
+            },
         )
         return EditResult.Success(Unit)
     }
@@ -1240,4 +1521,82 @@ private fun DebtKind.wireName(): String = when (this) {
 private fun wireDebtKind(raw: String): DebtKind = when (raw) {
     "installment" -> DebtKind.INSTALLMENT
     else -> DebtKind.LOAN
+}
+
+private fun TransactionEntity.toKernInput(): SpendingKern.TransactionInput = SpendingKern.TransactionInput(
+    id = id,
+    amountCents = amountCents,
+    direction = wireTransactionDirection(direction),
+    merchant = merchant,
+    category = category,
+    day = LocalDate.parse(day),
+    timestampMillis = timestampMillis,
+    source = wireTransactionSource(source),
+    status = wireTransactionStatus(status),
+    dedupeHash = dedupeHash,
+    accountId = accountId,
+    note = note,
+)
+
+private fun TransactionEntity.toView(): TransactionView = TransactionView(
+    id = id,
+    amountCents = amountCents,
+    direction = wireTransactionDirection(direction),
+    merchant = merchant,
+    category = category,
+    day = LocalDate.parse(day),
+    timestampMillis = timestampMillis,
+    source = wireTransactionSource(source),
+    status = wireTransactionStatus(status),
+    dedupeHash = dedupeHash,
+    accountId = accountId,
+    note = note,
+)
+
+private fun MerchantRuleEntity.toKernInput(): SpendingKern.MerchantRuleInput = SpendingKern.MerchantRuleInput(
+    merchantPattern = merchantPattern,
+    category = category,
+    direction = wireTransactionDirection(direction),
+    updatedAtEpochMs = updatedAtEpochMs,
+)
+
+private fun MerchantRuleEntity.toView(): MerchantRuleView = MerchantRuleView(
+    merchantPattern = merchantPattern,
+    category = category,
+    direction = wireTransactionDirection(direction),
+    updatedAtEpochMs = updatedAtEpochMs,
+)
+
+private fun TransactionDirection.wireName(): String = when (this) {
+    TransactionDirection.EXPENSE -> "EXPENSE"
+    TransactionDirection.INCOME -> "INCOME"
+}
+
+private fun wireTransactionDirection(raw: String): TransactionDirection = when (raw) {
+    "INCOME" -> TransactionDirection.INCOME
+    else -> TransactionDirection.EXPENSE
+}
+
+private fun TransactionSource.wireName(): String = when (this) {
+    TransactionSource.MANUAL -> "MANUAL"
+    TransactionSource.REVOLUT_PUSH -> "REVOLUT_PUSH"
+    TransactionSource.CSV -> "CSV"
+}
+
+private fun wireTransactionSource(raw: String): TransactionSource = when (raw) {
+    "REVOLUT_PUSH" -> TransactionSource.REVOLUT_PUSH
+    "CSV" -> TransactionSource.CSV
+    else -> TransactionSource.MANUAL
+}
+
+private fun TransactionStatus.wireName(): String = when (this) {
+    TransactionStatus.DRAFT -> "DRAFT"
+    TransactionStatus.CONFIRMED -> "CONFIRMED"
+    TransactionStatus.DISMISSED -> "DISMISSED"
+}
+
+private fun wireTransactionStatus(raw: String): TransactionStatus = when (raw) {
+    "DRAFT" -> TransactionStatus.DRAFT
+    "DISMISSED" -> TransactionStatus.DISMISSED
+    else -> TransactionStatus.CONFIRMED
 }

@@ -4,8 +4,12 @@ import app.kiumu.accura.data.model.AccountKind
 import app.kiumu.accura.data.model.BudgetKind
 import app.kiumu.accura.data.model.DebtKind
 import app.kiumu.accura.data.model.Necessity
+import app.kiumu.accura.data.model.TransactionDirection
+import app.kiumu.accura.data.model.TransactionSource
+import app.kiumu.accura.data.model.TransactionStatus
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
 /**
  * Vollständig ausgedachte, anonyme Beispieldaten (keine echten Finanzdaten).
@@ -158,6 +162,182 @@ object Fixtures {
                     active = true,
                     anchor = null,
                 ),
+            ),
+        )
+    }
+
+    fun liveSampleTransactions(today: LocalDate): List<SpendingKern.TransactionInput> {
+        val zone = ZoneId.of("Europe/Berlin")
+        val month = YearMonth.from(today)
+        fun ts(day: LocalDate, hour: Int): Long = day.atTime(hour, 15).atZone(zone).toInstant().toEpochMilli()
+        fun dayClamped(dom: Int): LocalDate = CalendarKern.dayInMonth(month, dom.coerceAtMost(today.dayOfMonth))
+
+        val d1 = dayClamped(2)
+        val d2 = dayClamped(4)
+        val d3 = dayClamped(5)
+        val d4 = dayClamped(6)
+        val d5 = dayClamped(7)
+        val d6 = today.minusDays(1).let { if (YearMonth.from(it) == month) it else today }
+        val prevMonthDay = month.minusMonths(1).atDay(18)
+
+        return listOf(
+            SpendingKern.TransactionInput(
+                id = "tx-draft-1",
+                amountCents = 1_450L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "REWE Markt",
+                category = SpendingKern.Categories.GROCERIES,
+                day = today,
+                timestampMillis = ts(today, 11),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.DRAFT,
+                dedupeHash = "sample-draft-1",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-draft-2",
+                amountCents = 2_200L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Kino am Park",
+                category = SpendingKern.Categories.OTHER,
+                day = today,
+                timestampMillis = ts(today, 9),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.DRAFT,
+                dedupeHash = "sample-draft-2",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-1",
+                amountCents = 11_280L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Edeka",
+                category = SpendingKern.Categories.GROCERIES,
+                day = d4,
+                timestampMillis = ts(d4, 17),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-1",
+                accountId = "daily-account",
+                note = "Wocheneinkauf",
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-2",
+                amountCents = 6_420L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Lidl",
+                category = SpendingKern.Categories.GROCERIES,
+                day = d2,
+                timestampMillis = ts(d2, 16),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-2",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-3",
+                amountCents = 840L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Bäckerei Sonnenschein",
+                category = SpendingKern.Categories.GROCERIES,
+                day = d6,
+                timestampMillis = ts(d6, 8),
+                source = TransactionSource.MANUAL,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-3",
+                accountId = "cash-box",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-4",
+                amountCents = 4_900L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Stadtwerke ÖPNV",
+                category = SpendingKern.Categories.TRANSPORT,
+                day = d1,
+                timestampMillis = ts(d1, 10),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-4",
+                accountId = "daily-account",
+                note = "Monatskarte",
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-5",
+                amountCents = 1_250L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Café Ecke",
+                category = SpendingKern.Categories.DINING_OUT,
+                day = d5,
+                timestampMillis = ts(d5, 14),
+                source = TransactionSource.MANUAL,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-5",
+                accountId = "cash-box",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-6",
+                amountCents = 1_890L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "Apotheke",
+                category = SpendingKern.Categories.HEALTH,
+                day = d3,
+                timestampMillis = ts(d3, 12),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-6",
+                accountId = "daily-account",
+                note = null,
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-conf-7",
+                amountCents = 3_500L,
+                direction = TransactionDirection.INCOME,
+                merchant = "Person A (Auslage)",
+                category = SpendingKern.Categories.INCOME,
+                day = d5,
+                timestampMillis = ts(d5, 19),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-conf-7",
+                accountId = "daily-account",
+                note = "Geteilte Rechnung",
+            ),
+            SpendingKern.TransactionInput(
+                id = "tx-prev-1",
+                amountCents = 4_250L,
+                direction = TransactionDirection.EXPENSE,
+                merchant = "REWE Markt",
+                category = SpendingKern.Categories.GROCERIES,
+                day = prevMonthDay,
+                timestampMillis = ts(prevMonthDay, 18),
+                source = TransactionSource.REVOLUT_PUSH,
+                status = TransactionStatus.CONFIRMED,
+                dedupeHash = "sample-prev-1",
+                accountId = "daily-account",
+                note = null,
+            ),
+        )
+    }
+
+    fun liveSampleMerchantRules(today: LocalDate): List<SpendingKern.MerchantRuleInput> {
+        val ts = today.atStartOfDay(ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli()
+        return listOf(
+            SpendingKern.MerchantRuleInput(
+                merchantPattern = "rewe markt",
+                category = SpendingKern.Categories.GROCERIES,
+                direction = TransactionDirection.EXPENSE,
+                updatedAtEpochMs = ts,
+            ),
+            SpendingKern.MerchantRuleInput(
+                merchantPattern = "edeka",
+                category = SpendingKern.Categories.GROCERIES,
+                direction = TransactionDirection.EXPENSE,
+                updatedAtEpochMs = ts,
             ),
         )
     }

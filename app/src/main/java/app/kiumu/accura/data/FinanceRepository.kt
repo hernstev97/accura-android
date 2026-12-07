@@ -1,5 +1,6 @@
 package app.kiumu.accura.data
 
+import app.kiumu.accura.data.kern.ParsedRevolutTransaction
 import app.kiumu.accura.data.model.BudgetModel
 import app.kiumu.accura.data.model.DebtScheduleModel
 import app.kiumu.accura.data.model.DebtsModel
@@ -11,8 +12,12 @@ import app.kiumu.accura.data.model.EditablePocket
 import app.kiumu.accura.data.model.EditableRecords
 import app.kiumu.accura.data.model.HintsModel
 import app.kiumu.accura.data.model.OverviewModel
+import app.kiumu.accura.data.model.SpendingModel
+import app.kiumu.accura.data.model.TransactionStatus
+import app.kiumu.accura.data.model.TransactionView
 import app.kiumu.accura.data.model.UpcomingModel
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -32,6 +37,7 @@ interface FinanceRepository {
     fun debts(today: LocalDate): Flow<ViewState<DebtsModel>>
     fun upcoming(today: LocalDate): Flow<ViewState<UpcomingModel>>
     fun hints(today: LocalDate): Flow<ViewState<HintsModel>>
+    fun spending(month: YearMonth, today: LocalDate): Flow<ViewState<SpendingModel>>
     fun debtSchedule(debtId: String, today: LocalDate): Flow<ViewState<DebtScheduleModel?>>
     fun records(): Flow<EditableRecords>
 
@@ -75,6 +81,21 @@ interface FinanceRepository {
         EditResult.Failure(EditErrorCode.NOT_CONNECTED)
 
     suspend fun setHintWaived(budgetItemId: String, waived: Boolean, expectedFingerprint: String? = null): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun saveTransaction(request: TransactionInputRequest): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun confirmTransactionDraft(request: ConfirmDraftRequest): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setTransactionStatus(
+        id: String,
+        status: TransactionStatus,
+        expected: TransactionView? = null,
+    ): EditResult<Unit> = EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun ingestRevolutDraft(parsed: ParsedRevolutTransaction): EditResult<RevolutIngestResult> =
         EditResult.Failure(EditErrorCode.NOT_CONNECTED)
 
     suspend fun exportJson(): EditResult<String> =

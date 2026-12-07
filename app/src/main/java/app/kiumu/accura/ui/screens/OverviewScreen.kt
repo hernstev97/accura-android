@@ -56,6 +56,7 @@ import app.kiumu.accura.ui.katalog.ListenZeile
 import app.kiumu.accura.ui.katalog.Listengruppe
 import app.kiumu.accura.ui.katalog.PillenKnopf
 import app.kiumu.accura.ui.katalog.RateLaeuftAusZeichen
+import app.kiumu.accura.ui.katalog.ReceiptIcon
 import app.kiumu.accura.ui.katalog.Ring
 import app.kiumu.accura.ui.katalog.RingTeil
 import app.kiumu.accura.ui.katalog.StackedFontScale
@@ -86,6 +87,9 @@ fun OverviewScreen(
     onStartErsterfassung: (() -> Unit)? = null,
     openHintsCount: Int = 0,
     onOpenHints: (() -> Unit)? = null,
+    pendingDraftsCount: Int = 0,
+    monthSpentCents: Long = 0L,
+    onOpenSpending: (() -> Unit)? = null,
     onEditAccount: ((String) -> Unit)? = null,
     onEditPocket: ((String) -> Unit)? = null,
 ) {
@@ -108,6 +112,9 @@ fun OverviewScreen(
             onStaendeAktualisieren = onStaendeAktualisieren,
             openHintsCount = openHintsCount,
             onOpenHints = onOpenHints,
+            pendingDraftsCount = pendingDraftsCount,
+            monthSpentCents = monthSpentCents,
+            onOpenSpending = onOpenSpending,
             onEditAccount = onEditAccount,
             onEditPocket = onEditPocket,
         )
@@ -121,6 +128,9 @@ private fun Uebersicht(
     onStaendeAktualisieren: () -> Unit,
     openHintsCount: Int,
     onOpenHints: (() -> Unit)?,
+    pendingDraftsCount: Int,
+    monthSpentCents: Long,
+    onOpenSpending: (() -> Unit)?,
     onEditAccount: ((String) -> Unit)?,
     onEditPocket: ((String) -> Unit)?,
 ) {
@@ -150,6 +160,39 @@ private fun Uebersicht(
                         leading = { IconScheibe(LightbulbIcon, Tone.Free) },
                         onClick = onOpenHints,
                         onClickLabel = stringResource(R.string.hints_overview_teaser_action),
+                        innen = GruppenZeileInnen,
+                    )
+                }
+            }
+        }
+        if ((pendingDraftsCount > 0 || monthSpentCents > 0L) && onOpenSpending != null) {
+            val parts = buildList {
+                if (pendingDraftsCount > 0) {
+                    add(pluralStringResource(R.plurals.drafts_open_count, pendingDraftsCount, pendingDraftsCount))
+                }
+                if (monthSpentCents > 0L) {
+                    add(
+                        stringResource(
+                            R.string.spending_overview_teaser_spent,
+                            formatCents(monthSpentCents),
+                            formatMonth(YearMonth.from(today)),
+                        ),
+                    )
+                }
+            }
+            Listengruppe {
+                zeile {
+                    ListenZeile(
+                        title = stringResource(R.string.spending_overview_teaser_title),
+                        supporting = parts.joinToString(" · "),
+                        leading = {
+                            IconScheibe(
+                                ReceiptIcon,
+                                if (pendingDraftsCount > 0) Tone.Reserve else Tone.Neutral,
+                            )
+                        },
+                        onClick = onOpenSpending,
+                        onClickLabel = stringResource(R.string.spending_overview_teaser_action),
                         innen = GruppenZeileInnen,
                     )
                 }

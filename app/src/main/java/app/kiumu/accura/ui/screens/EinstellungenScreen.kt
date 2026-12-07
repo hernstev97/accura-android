@@ -2,22 +2,38 @@ package app.kiumu.accura.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiumu.accura.R
 import app.kiumu.accura.data.EditResult
 import app.kiumu.accura.data.FinanceRepository
+import app.kiumu.accura.revolut.RevolutReaderController
 import app.kiumu.accura.ui.katalog.Abschnitt
 import app.kiumu.accura.ui.katalog.Ansicht
 import app.kiumu.accura.ui.katalog.ExportIcon
@@ -29,8 +45,10 @@ import app.kiumu.accura.ui.katalog.Kachel
 import app.kiumu.accura.ui.katalog.Kopfzeile
 import app.kiumu.accura.ui.katalog.ListenZeile
 import app.kiumu.accura.ui.katalog.Listengruppe
+import app.kiumu.accura.ui.katalog.NotificationsIcon
 import app.kiumu.accura.ui.katalog.SettingsIcon
 import app.kiumu.accura.ui.katalog.Tone
+import app.kiumu.accura.ui.theme.Raster
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +69,7 @@ fun EinstellungenScreen(
     onOpenDebug: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    revolutReader: RevolutReaderController? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -150,6 +169,10 @@ fun EinstellungenScreen(
                     onClickLabel = stringResource(R.string.menu_manage),
                 )
             }
+        }
+
+        if (revolutReader != null) {
+            RevolutListenerSection(revolutReader)
         }
 
         Abschnitt(stringResource(R.string.settings_backup_section))
@@ -302,6 +325,75 @@ fun EinstellungenScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun RevolutListenerSection(revolutReader: RevolutReaderController) {
+    val readerEnabled by revolutReader.readerEnabled.collectAsStateWithLifecycle()
+    var hasSystemAccess by remember { mutableStateOf(revolutReader.hasSystemAccess()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, revolutReader) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasSystemAccess = revolutReader.hasSystemAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Abschnitt(stringResource(R.string.revolut_settings_section))
+    Listengruppe {
+        zeile {
+            ListenZeile(
+                title = stringResource(R.string.revolut_access_title),
+                supporting = stringResource(
+                    if (hasSystemAccess) R.string.revolut_access_on else R.string.revolut_access_off,
+                ),
+                leading = {
+                    IconScheibe(
+                        NotificationsIcon,
+                        if (hasSystemAccess) Tone.Free else Tone.Attention,
+                    )
+                },
+                innen = GruppenZeileInnen,
+                onClick = revolutReader::openSystemListenerSettings,
+                onClickLabel = stringResource(R.string.revolut_access_action),
+            )
+        }
+        zeile {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = readerEnabled,
+                        role = Role.Switch,
+                        onValueChange = revolutReader::setReaderEnabled,
+                    )
+                    .padding(GruppenZeileInnen),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.revolut_toggle_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.revolut_toggle_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = readerEnabled, onCheckedChange = null)
+            }
+        }
+    }
+    Kachel(modifier = Modifier.fillMaxWidth(), tone = Tone.Neutral, betont = false) {
+        Text(
+            stringResource(R.string.revolut_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

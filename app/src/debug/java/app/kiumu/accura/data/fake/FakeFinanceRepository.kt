@@ -5,16 +5,20 @@ import app.kiumu.accura.data.ErrorKind
 import app.kiumu.accura.data.FinanceJson
 import app.kiumu.accura.data.FinanceRepository
 import app.kiumu.accura.data.ViewState
+import app.kiumu.accura.data.kern.Fixtures
+import app.kiumu.accura.data.kern.SpendingKern
 import app.kiumu.accura.data.model.BudgetModel
 import app.kiumu.accura.data.model.DebtScheduleModel
 import app.kiumu.accura.data.model.DebtsModel
 import app.kiumu.accura.data.model.EditableRecords
 import app.kiumu.accura.data.model.HintsModel
 import app.kiumu.accura.data.model.OverviewModel
+import app.kiumu.accura.data.model.SpendingModel
 import app.kiumu.accura.data.model.UpcomingModel
 import app.kiumu.accura.data.toViewState
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +50,29 @@ class FakeFinanceRepository(
                 DebugScenario.LADEN -> emit(ViewState.Loading)
                 DebugScenario.FEHLER -> emit(ViewState.Error(ErrorKind.SERVER))
                 else -> emit(ViewState.Data(HintsModel(today, emptyList())))
+            }
+        }
+    override fun spending(month: YearMonth, today: LocalDate): Flow<ViewState<SpendingModel>> =
+        scenario.transformLatest { current ->
+            when (current) {
+                DebugScenario.LADEN -> emit(ViewState.Loading)
+                DebugScenario.FEHLER -> emit(ViewState.Error(ErrorKind.SERVER))
+                DebugScenario.LEER -> emit(ViewState.Empty)
+                else -> {
+                    val model = SpendingKern.buildSpending(
+                        SpendingKern.SpendingInput(
+                            today = today,
+                            selectedMonth = month,
+                            transactions = Fixtures.liveSampleTransactions(today),
+                            budgetItems = Fixtures.fixedTestInput().budgetItems,
+                        ),
+                    )
+                    if (current == DebugScenario.OFFLINE_KOPIE) {
+                        emit(ViewState.Stale(model, fetchedAt, ErrorKind.OFFLINE))
+                    } else {
+                        emit(ViewState.Data(model))
+                    }
+                }
             }
         }
     override fun debtSchedule(debtId: String, today: LocalDate): Flow<ViewState<DebtScheduleModel?>> = flowOf(ViewState.Data(null))

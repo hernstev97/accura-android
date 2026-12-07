@@ -7,14 +7,15 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.kiumu.accura.R
+import app.kiumu.accura.ui.katalog.ReceiptIcon
 import app.kiumu.accura.ui.katalog.TrendingDownIcon
 
 /**
  * Die Hauptansichten der unteren Navigationsleiste.
- * Hinweis für Folgeauftrag 0313: Ein Tab „Ausgaben“ fügt sich hier direkt neben den vier Zielen ein.
  */
 enum class Destination(val route: String, @StringRes val label: Int, val icon: ImageVector) {
     Overview("uebersicht", R.string.nav_overview, Icons.Default.Home),
+    Spending("ausgaben", R.string.nav_spending, ReceiptIcon),
     Upcoming("demnaechst", R.string.nav_upcoming, Icons.Default.DateRange),
     Budget("budget", R.string.nav_budget, Icons.AutoMirrored.Filled.List),
     Debts("schulden", R.string.nav_debts, TrendingDownIcon),

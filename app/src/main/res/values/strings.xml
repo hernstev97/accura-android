@@ -4,6 +4,7 @@
 
     <!-- Navigation -->
     <string name="nav_overview">Übersicht</string>
+    <string name="nav_spending">Ausgaben</string>
     <string name="nav_upcoming">Demnächst</string>
     <string name="nav_budget">Budget</string>
     <string name="nav_debts">Schulden</string>
@@ -448,12 +449,96 @@
 
     <string name="category_housing">Wohnen</string>
     <string name="category_groceries">Lebensmittel</string>
+    <string name="category_dining_out">Essen gehen</string>
+    <string name="category_transport">Transport</string>
     <string name="category_insurance">Versicherung</string>
     <string name="category_mobility">Mobilität</string>
     <string name="category_subscription">Abo</string>
+    <string name="category_subscriptions">Abos</string>
     <string name="category_contract">Vertrag</string>
     <string name="category_leisure">Freizeit</string>
+    <string name="category_health">Gesundheit</string>
+    <string name="category_income">Einkommen</string>
+    <string name="category_other">Sonstiges</string>
     <string name="category_reserve">Rücklage</string>
+
+    <!-- Tägliche Ausgaben & Eingänge -->
+    <string name="spending_title">Tägliche Ausgaben</string>
+    <string name="spending_subtitle">%1$s · %2$s</string>
+    <string name="spending_empty_title">Noch keine Buchungen</string>
+    <string name="spending_empty_text">Erfasse Ausgaben und Eingänge von Hand oder richte in den Einstellungen den Revolut-Mitleser ein.</string>
+    <string name="spending_add_button">Buchung erfassen</string>
+    <string name="spending_open_revolut_settings">Revolut-Mitleser einrichten</string>
+    <string name="spending_month_expenses">Ausgaben im Monat</string>
+    <string name="spending_month_income">Eingänge im Monat</string>
+    <string name="spending_month_expenses_hint">Bestätigte Ausgaben</string>
+    <string name="spending_month_income_hint">Bestätigte Eingänge</string>
+    <string name="spending_month_select">Monat wählen</string>
+    <string name="spending_drafts_section">Entwürfe prüfen (%1$d)</string>
+    <string name="spending_drafts_subtitle">Von Revolut erkannt · Kategorie wählen und bestätigen</string>
+    <string name="spending_draft_remember_rule">Für diesen Händler merken</string>
+    <string name="spending_draft_confirm">Bestätigen</string>
+    <string name="spending_draft_dismiss">Verwerfen</string>
+    <string name="spending_categories_section">Ausgaben nach Kategorie</string>
+    <string name="spending_categories_subtitle">Bestätigte Ausgaben, nach Betrag sortiert</string>
+    <string name="spending_category_share">%1$s der Ausgaben</string>
+    <string name="spending_budget_vs_actual_section">Budget vs. Ist</string>
+    <string name="spending_budget_vs_actual_subtitle">Vergleich mit deinen monatlichen Budgetposten</string>
+    <string name="spending_budget_groceries_badge">Lebensmittel-Budget</string>
+    <string name="spending_budget_within">%1$s von %2$s (%3$s) · noch %4$s</string>
+    <string name="spending_budget_over">%1$s von %2$s (%3$s) · %4$s darüber</string>
+    <string name="spending_trend_section">Verlauf im Monat</string>
+    <string name="spending_trend_subtitle">Kumulierte Ausgaben im ausgewählten Monat</string>
+    <string name="spending_trend_description">Kumulierte Ausgaben im %1$s bis %2$s: %3$s.</string>
+    <string name="spending_trend_week_label">Woche %1$d (%2$s–%3$s)</string>
+    <string name="spending_trend_week_income">Eingänge %1$s</string>
+    <string name="spending_transactions_section">Buchungen</string>
+    <string name="spending_filter_label">Nach Kategorie filtern</string>
+    <string name="spending_filter_all">Alle</string>
+    <string name="spending_no_transactions_month">In diesem Monat gibt es noch keine bestätigten Buchungen.</string>
+    <string name="spending_source_manual">Manuell</string>
+    <string name="spending_source_revolut">Revolut</string>
+    <string name="spending_source_csv">CSV</string>
+    <string name="spending_direction_expense">Ausgabe</string>
+    <string name="spending_direction_income">Eingang</string>
+    <string name="spending_edit_title">Buchung bearbeiten</string>
+    <string name="spending_add_title">Neue Buchung</string>
+    <string name="spending_field_direction">Art der Buchung</string>
+    <string name="spending_field_amount">Betrag</string>
+    <string name="spending_field_merchant">Händler / Empfänger</string>
+    <string name="spending_field_category">Kategorie</string>
+    <string name="spending_field_day">Datum (JJJJ-MM-TT)</string>
+    <string name="spending_field_day_error">Bitte Datum im Format JJJJ-MM-TT angeben.</string>
+    <string name="spending_field_account">Konto (optional)</string>
+    <string name="spending_account_none">Kein Konto</string>
+    <string name="spending_action_dismiss">Buchung verwerfen</string>
+    <string name="spending_action_restore">Wiederherstellen</string>
+    <string name="spending_dismissed_section">Verworfene Buchungen (%1$d)</string>
+    <string name="spending_overview_teaser_title">Tägliche Ausgaben</string>
+    <string name="spending_overview_teaser_spent">%1$s im %2$s ausgegeben</string>
+    <string name="spending_overview_teaser_action">Tägliche Ausgaben öffnen</string>
+
+    <!-- Revolut-Benachrichtigungs-Mitleser -->
+    <string name="revolut_listener_service_name">accura Revolut-Mitleser</string>
+    <string name="revolut_settings_section">Revolut-Benachrichtigungen</string>
+    <string name="revolut_access_title">Android-Benachrichtigungszugriff</string>
+    <string name="revolut_access_on">Erteilt · Systemzugriff ist aktiv</string>
+    <string name="revolut_access_off">Aus · In den Android-Einstellungen freigeben</string>
+    <string name="revolut_access_action">System-Einstellung öffnen</string>
+    <string name="revolut_toggle_title">Revolut-Mitlesen in accura</string>
+    <string name="revolut_toggle_subtitle">Erkennt Kartenzahlungen und Eingänge von Revolut als Entwürfe.</string>
+    <string name="revolut_privacy_note">Läuft ausschließlich auf diesem Gerät, nur für Revolut und nur wenn beide Schalter aktiv sind. Keine Übertragung an Dritte, keine Protokollierung von Beträgen oder Händlern.</string>
+
+    <!-- Debug-Push-Simulator (nur Debug-Build) -->
+    <string name="debug_revolut_section">Revolut-Push-Simulator</string>
+    <string name="debug_revolut_subtitle">Schickt anonyme Beispiel-Benachrichtigungen durch den Parser in den Entwurfs-Posteingang.</string>
+    <string name="debug_revolut_send_all">Alle 5 Beispiel-Pushes senden</string>
+    <string name="debug_revolut_result">%1$d Entwürfe angelegt, %2$d Duplikate übersprungen.</string>
+    <string name="debug_revolut_sample_1">DE Ausgabe Lebensmittel (14,50 € bei REWE)</string>
+    <string name="debug_revolut_sample_2">EN Ausgabe Freizeit (€19.90 at Cinema)</string>
+    <string name="debug_revolut_sample_3">DE Eingang Überweisung (+250,00 € von Person A)</string>
+    <string name="debug_revolut_sample_4">EN Rückerstattung (Refund €12.99 from Buchladen)</string>
+    <string name="debug_revolut_sample_5">Duplikat-Test (REWE 14,50 € erneut)</string>
 
     <string name="template_account_checking">Girokonto</string>
     <string name="template_account_savings">Tagesgeld</string>
@@ -500,5 +585,13 @@
     <plurals name="overview_stale_text">
         <item quantity="one">%d Stand ist älter als 7 Tage. Trag einen neuen ein, dann stimmen die Zahlen wieder.</item>
         <item quantity="other">%d Stände sind älter als 7 Tage. Trag neue ein, dann stimmen die Zahlen wieder.</item>
+    </plurals>
+    <plurals name="transactions_count">
+        <item quantity="one">%d Buchung</item>
+        <item quantity="other">%d Buchungen</item>
+    </plurals>
+    <plurals name="drafts_open_count">
+        <item quantity="one">%d Entwurf offen</item>
+        <item quantity="other">%d Entwürfe offen</item>
     </plurals>
 </resources>
