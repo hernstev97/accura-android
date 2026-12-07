@@ -4,6 +4,7 @@ import android.content.Context
 import app.kiumu.accura.auth.LocalAuthGateway
 import app.kiumu.accura.data.local.AccuraDatabase
 import app.kiumu.accura.data.local.LocalFinanceRepository
+import app.kiumu.accura.revolut.AndroidRevolutReaderController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -23,5 +24,6 @@ fun createAppGraph(context: Context): AppGraph {
         finance = LocalFinanceRepository(db, allowSampleData = true),
         debugTools = LocalDebugTools(),
         requireSecureWindow = false,
+        revolutReader = AndroidRevolutReaderController(context),
     )
 }
