@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.flowOf
  * einer Ausnahme ab, Fehler sind [ViewState.Error].
  */
 interface FinanceRepository {
+    val supportsEdits: Boolean get() = false
+
     fun overview(today: LocalDate): Flow<ViewState<OverviewModel>>
     fun budget(today: LocalDate): Flow<ViewState<BudgetModel>>
     fun debts(today: LocalDate): Flow<ViewState<DebtsModel>>

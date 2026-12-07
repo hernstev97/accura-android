@@ -2,7 +2,7 @@
 
 Private Finanz-App nur für Steven. Kotlin mit Jetpack Compose, Convex als Backend (EU-Region), Clerk für die Anmeldung. Kein Play Store: Die App wird lokal gebaut und per ADB auf das Pixel installiert.
 
-Stand: Phase 2, Teil App: Gerüst mit Theme, Anmeldeseite, vier Ansichten und Fake-Daten. Dazu der visuelle Prototyp (Phase 1.3, Runde 2): Aufbau der alten Web-App, ausgeführt nach Google Health, siehe [docs/app/prototyp.md](docs/app/prototyp.md). Noch ohne echte Anmeldung (Clerk) und ohne Convex-Verbindung. Aufbau: [docs/app/](docs/app/README.md). Der Plan steht in [docs/neubau/plan.md](docs/neubau/plan.md), die Bestandsaufnahme der Vorgänger-App in [docs/neubau/bestandsaufnahme.md](docs/neubau/bestandsaufnahme.md). Konten und IDs: [docs/einrichtung.md](docs/einrichtung.md).
+Stand: Lokaler Rechenkern mit Room-Speicherung, Erfassungs- und Einspar-Hinweise-Oberfläche (`LocalFinanceRepository`, `data/kern/`). Die App startet in Debug und Release ohne Clerk-Anmeldeschranke direkt auf die lokale Datenbank, bietet Ersterfassung, Stände-Aktualisierung, Verwaltung (Konten, Pockets, Einkommen/Budget, Kredite, Kalorienrechner), Tilgungspläne, Einspar-Hinweise mit „Bewusst so“, anonymes Beispieldaten-Laden sowie JSON-Export und -Import über das Storage Access Framework. Aufbau: [docs/app/](docs/app/README.md). Der Plan steht in [docs/neubau/plan.md](docs/neubau/plan.md), die Bestandsaufnahme der Vorgänger-App in [docs/neubau/bestandsaufnahme.md](docs/neubau/bestandsaufnahme.md). Konten und IDs: [docs/einrichtung.md](docs/einrichtung.md).
 
 ## Bauen und installieren
 

@@ -9,7 +9,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.kiumu.accura.R
 import app.kiumu.accura.ui.katalog.TrendingDownIcon
 
-/** Die vier Ansichten, in der Reihenfolge der Navigationsleiste. */
+/**
+ * Die Hauptansichten der unteren Navigationsleiste.
+ * Hinweis für Folgeauftrag 0313: Ein Tab „Ausgaben“ fügt sich hier direkt neben den vier Zielen ein.
+ */
 enum class Destination(val route: String, @StringRes val label: Int, val icon: ImageVector) {
     Overview("uebersicht", R.string.nav_overview, Icons.Default.Home),
     Upcoming("demnaechst", R.string.nav_upcoming, Icons.Default.DateRange),
@@ -17,5 +20,11 @@ enum class Destination(val route: String, @StringRes val label: Int, val icon: I
     Debts("schulden", R.string.nav_debts, TrendingDownIcon),
 }
 
-/** Nur im Debug-Build erreichbar: Szenarien der Fake-Daten und Bausteinkatalog. */
+const val HinweiseRoute = "hinweise"
+const val StaendeRoute = "staende"
+const val VerwaltenRoute = "verwalten"
+const val ErsterfassungRoute = "ersterfassung"
+const val EinstellungenRoute = "einstellungen"
+
+/** Nur im Debug-Build erreichbar: Bausteinkatalog und Testwerkzeuge. */
 const val DebugRoute = "entwicklung"

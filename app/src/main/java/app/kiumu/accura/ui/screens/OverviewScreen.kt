@@ -51,6 +51,7 @@ import app.kiumu.accura.ui.katalog.Kachel
 import app.kiumu.accura.ui.katalog.KachelRaster
 import app.kiumu.accura.ui.katalog.Kopfzeile
 import app.kiumu.accura.ui.katalog.Leerzustand
+import app.kiumu.accura.ui.katalog.LightbulbIcon
 import app.kiumu.accura.ui.katalog.ListenZeile
 import app.kiumu.accura.ui.katalog.Listengruppe
 import app.kiumu.accura.ui.katalog.PillenKnopf
@@ -82,6 +83,11 @@ fun OverviewScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onStaendeAktualisieren: () -> Unit = {},
+    onStartErsterfassung: (() -> Unit)? = null,
+    openHintsCount: Int = 0,
+    onOpenHints: (() -> Unit)? = null,
+    onEditAccount: ((String) -> Unit)? = null,
+    onEditPocket: ((String) -> Unit)? = null,
 ) {
     ViewStateHost(
         state = state,
@@ -92,14 +98,32 @@ fun OverviewScreen(
                 stringResource(R.string.overview_empty_title),
                 stringResource(R.string.overview_empty_text),
                 aktion = stringResource(R.string.overview_empty_action),
-                onAktion = onStaendeAktualisieren,
+                onAktion = onStartErsterfassung ?: onStaendeAktualisieren,
             )
         },
-    ) { model, banner -> Uebersicht(model, banner, onStaendeAktualisieren) }
+    ) { model, banner ->
+        Uebersicht(
+            model = model,
+            banner = banner,
+            onStaendeAktualisieren = onStaendeAktualisieren,
+            openHintsCount = openHintsCount,
+            onOpenHints = onOpenHints,
+            onEditAccount = onEditAccount,
+            onEditPocket = onEditPocket,
+        )
+    }
 }
 
 @Composable
-private fun Uebersicht(model: OverviewModel, banner: @Composable () -> Unit, onStaendeAktualisieren: () -> Unit) {
+private fun Uebersicht(
+    model: OverviewModel,
+    banner: @Composable () -> Unit,
+    onStaendeAktualisieren: () -> Unit,
+    openHintsCount: Int,
+    onOpenHints: (() -> Unit)?,
+    onEditAccount: ((String) -> Unit)?,
+    onEditPocket: ((String) -> Unit)?,
+) {
     val today = model.today
     Ansicht(banner) {
         Kopfzeile(
@@ -117,13 +141,27 @@ private fun Uebersicht(model: OverviewModel, banner: @Composable () -> Unit, onS
             DatenalterChip(day, model.dataAge.oldestAgeDays ?: 0, stale = model.dataAge.staleCount > 0, today = today, oldest = true)
         }
         AlteStaendeHinweis(model)
+        if (openHintsCount > 0 && onOpenHints != null) {
+            Listengruppe {
+                zeile {
+                    ListenZeile(
+                        title = stringResource(R.string.hints_overview_teaser_title),
+                        supporting = pluralStringResource(R.plurals.hints_open_count, openHintsCount, openHintsCount),
+                        leading = { IconScheibe(LightbulbIcon, Tone.Free) },
+                        onClick = onOpenHints,
+                        onClickLabel = stringResource(R.string.hints_overview_teaser_action),
+                        innen = GruppenZeileInnen,
+                    )
+                }
+            }
+        }
 
         Abschnitt(stringResource(R.string.section_glance))
         WichtigsteWerte(model)
         model.nextRelief?.let { NaechsterSpielraumKarte(it) }
 
-        Konten(model)
-        Pockets(model)
+        Konten(model, onEditAccount)
+        Pockets(model, onEditPocket)
     }
 }
 
@@ -309,7 +347,7 @@ private fun NaechsterSpielraumKarte(relief: NextRelief) {
 
 /** Konten als Listengruppe mit Gesamt, wie in der alten App. Frische Stände stehen leise als Zusatz, alte als Chip. */
 @Composable
-private fun Konten(model: OverviewModel) {
+private fun Konten(model: OverviewModel, onEditAccount: ((String) -> Unit)? = null) {
     Abschnitt(stringResource(R.string.section_accounts))
     if (model.accounts.isEmpty()) return
     val today = model.today
@@ -324,6 +362,8 @@ private fun Konten(model: OverviewModel) {
                     trailing = account.stand?.takeIf { it.stale }?.let { stand ->
                         { DatenalterChip(stand.day, stand.ageDays, stale = true, today = today) }
                     },
+                    onClick = onEditAccount?.let { cb -> { cb(account.id) } },
+                    onClickLabel = if (onEditAccount != null) stringResource(R.string.action_edit) else null,
                     innen = GruppenZeileInnen,
                     betragStil = MaterialTheme.typography.titleMedium,
                 )
@@ -342,14 +382,18 @@ private fun Konten(model: OverviewModel) {
 
 /** Pockets als Kachelraster (gedämpft, keine davon ist Fokus). Sie sind eine zweite Sicht auf dasselbe Geld. */
 @Composable
-private fun Pockets(model: OverviewModel) {
+private fun Pockets(model: OverviewModel, onEditPocket: ((String) -> Unit)? = null) {
     if (model.pockets.isEmpty()) return
     val today = model.today
     Abschnitt(stringResource(R.string.section_pockets), untertitel = stringResource(R.string.pockets_note))
     KachelRaster(
         model.pockets.map { pocket ->
             { mod: Modifier ->
-                Kachel(modifier = mod.semantics(mergeDescendants = true) { }) {
+                Kachel(
+                    modifier = mod.semantics(mergeDescendants = true) { },
+                    onClick = onEditPocket?.let { cb -> { cb(pocket.id) } },
+                    onClickLabel = if (onEditPocket != null) stringResource(R.string.action_edit) else null,
+                ) {
                     Text(pocket.name, style = MaterialTheme.typography.titleSmall)
                     val stand = pocket.stand
                     if (stand == null) {

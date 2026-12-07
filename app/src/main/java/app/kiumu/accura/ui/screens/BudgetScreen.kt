@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,17 +77,48 @@ import java.time.YearMonth
  * als Liste. Überplant steht in „Achtung“, nie in Rot.
  */
 @Composable
-fun BudgetScreen(state: ViewState<BudgetModel>, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun BudgetScreen(
+    state: ViewState<BudgetModel>,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    onEditIncome: (() -> Unit)? = null,
+    onEditItem: ((String) -> Unit)? = null,
+    onAddItem: (() -> Unit)? = null,
+    onOpenHints: (() -> Unit)? = null,
+) {
     ViewStateHost(
         state = state,
         onRetry = onRetry,
         modifier = modifier,
-        empty = { Leerzustand(stringResource(R.string.budget_empty_title), stringResource(R.string.budget_empty_text)) },
-    ) { model, banner -> BudgetContent(model, banner) }
+        empty = {
+            Leerzustand(
+                stringResource(R.string.budget_empty_title),
+                stringResource(R.string.budget_empty_text),
+                aktion = if (onAddItem != null) stringResource(R.string.manage_add_budget) else null,
+                onAktion = onAddItem ?: {},
+            )
+        },
+    ) { model, banner ->
+        BudgetContent(
+            model = model,
+            banner = banner,
+            onEditIncome = onEditIncome,
+            onEditItem = onEditItem,
+            onAddItem = onAddItem,
+            onOpenHints = onOpenHints,
+        )
+    }
 }
 
 @Composable
-private fun BudgetContent(model: BudgetModel, banner: @Composable () -> Unit) {
+private fun BudgetContent(
+    model: BudgetModel,
+    banner: @Composable () -> Unit,
+    onEditIncome: (() -> Unit)?,
+    onEditItem: ((String) -> Unit)?,
+    onAddItem: (() -> Unit)?,
+    onOpenHints: (() -> Unit)?,
+) {
     val today = model.today
     val monat = formatMonth(YearMonth.from(today))
     val overdrawn = model.status == BudgetStatus.OVERDRAWN
@@ -95,9 +128,14 @@ private fun BudgetContent(model: BudgetModel, banner: @Composable () -> Unit) {
             untertitel = model.utilizationBps?.let { stringResource(R.string.budget_subtitle, monat, formatBps(it)) } ?: monat,
         )
         if (model.status == BudgetStatus.INCOME_MISSING) {
-            HinweisKarte(stringResource(R.string.budget_income_missing_title), stringResource(R.string.budget_income_missing_text))
+            HinweisKarte(
+                stringResource(R.string.budget_income_missing_title),
+                stringResource(R.string.budget_income_missing_text),
+                aktion = if (onEditIncome != null) stringResource(R.string.action_edit) else null,
+                onAktion = onEditIncome ?: {},
+            )
         }
-        Einkommenskarte(model)
+        Einkommenskarte(model, onEditIncome)
         KachelRaster(
             listOf(
                 { mod ->
@@ -130,7 +168,19 @@ private fun BudgetContent(model: BudgetModel, banner: @Composable () -> Unit) {
         )
 
         Abschnitt(stringResource(R.string.section_spending), untertitel = stringResource(R.string.section_spending_text))
-        Ausgaben(model)
+        Ausgaben(model, onEditItem)
+        if (onAddItem != null) {
+            OutlinedButton(
+                onClick = onAddItem,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.manage_add_budget)) }
+        }
+        if (onOpenHints != null) {
+            OutlinedButton(
+                onClick = onOpenHints,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.hints_overview_teaser_action)) }
+        }
 
         if (model.rates.isNotEmpty()) {
             Abschnitt(stringResource(R.string.section_rates))
@@ -163,16 +213,23 @@ private fun BudgetContent(model: BudgetModel, banner: @Composable () -> Unit) {
  * freien Rest; darunter die Legende mit genauen Beträgen. Der Ring zeigt, die Legende trägt.
  */
 @Composable
-private fun Einkommenskarte(model: BudgetModel) {
+private fun Einkommenskarte(model: BudgetModel, onEditIncome: (() -> Unit)? = null) {
     val farben = notwendigkeitsFarben()
     val zusatz = Tone.Neutral.kachelZusatz(betont = true)
     val teile = buildList {
-        model.necessityGroups.forEach { add(Triple(stringResource(it.necessity.labelRes()), it.totalCents, farben.getValue(it.necessity))) }
+        model.necessityGroups.forEach { add(Triple(stringResource(it.necessity.labelResource()), it.totalCents, farben.getValue(it.necessity))) }
         if (model.ratesCents > 0) add(Triple(stringResource(R.string.split_rates), model.ratesCents, Tone.Debt.colors().accent))
         model.freeMonthly.value?.takeIf { it > 0 }?.let { add(Triple(stringResource(R.string.split_free), it, Tone.Free.colors().accent)) }
     }
     val gross = LocalDensity.current.fontScale >= StackedFontScale
-    Kachel(modifier = Modifier.fillMaxWidth(), tone = Tone.Neutral, betont = true, innen = Raster.Hauptkarte) {
+    Kachel(
+        modifier = Modifier.fillMaxWidth(),
+        tone = Tone.Neutral,
+        betont = true,
+        innen = Raster.Hauptkarte,
+        onClick = onEditIncome,
+        onClickLabel = if (onEditIncome != null) stringResource(R.string.action_edit) else null,
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Raster.Luecke), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.budget_income), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -213,7 +270,7 @@ private fun BudgetRing(model: BudgetModel, teile: List<RingTeil>, modifier: Modi
  * Stufe auf Tipp ihre Posten auf. Die Balkenlänge ist der Anteil am größten Wert, reine Darstellung.
  */
 @Composable
-private fun Ausgaben(model: BudgetModel) {
+private fun Ausgaben(model: BudgetModel, onEditItem: ((String) -> Unit)? = null) {
     var ansicht by rememberSaveable { mutableIntStateOf(0) }
     AuswahlEinzeln(
         label = stringResource(R.string.spending_view_label),
@@ -238,7 +295,9 @@ private fun Ausgaben(model: BudgetModel) {
             } else {
                 val farben = notwendigkeitsFarben()
                 val max = model.necessityGroups.maxOfOrNull { it.totalCents }?.coerceAtLeast(1L) ?: 1L
-                model.necessityGroups.forEach { group -> NotwendigkeitsStufe(group, max, farben.getValue(group.necessity)) }
+                model.necessityGroups.forEach { group ->
+                    NotwendigkeitsStufe(group, max, farben.getValue(group.necessity), onEditItem)
+                }
             }
         }
     }
@@ -246,7 +305,12 @@ private fun Ausgaben(model: BudgetModel) {
 
 /** Eine Stufe der Notwendigkeit als Balken; ein Tipp zeigt ihre Posten mit Fälligkeit. */
 @Composable
-private fun NotwendigkeitsStufe(group: NecessityGroup, max: Long, farbe: Color) {
+private fun NotwendigkeitsStufe(
+    group: NecessityGroup,
+    max: Long,
+    farbe: Color,
+    onEditItem: ((String) -> Unit)?,
+) {
     var offen by rememberSaveable(group.necessity.name) { mutableStateOf(false) }
     val stateText = stringResource(if (offen) R.string.state_expanded else R.string.state_collapsed)
     Column {
@@ -259,7 +323,7 @@ private fun NotwendigkeitsStufe(group: NecessityGroup, max: Long, farbe: Color) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BalkenZeile(
-                name = stringResource(group.necessity.labelRes()),
+                name = stringResource(group.necessity.labelResource()),
                 cents = group.totalCents,
                 anteil = group.totalCents.toFloat() / max,
                 farbe = farbe,
@@ -275,6 +339,8 @@ private fun NotwendigkeitsStufe(group: NecessityGroup, max: Long, farbe: Color) 
                         title = item.label,
                         supporting = listOfNotNull(item.category, item.dueDay?.let { stringResource(R.string.budget_due_day, it) }).joinToString(" · "),
                         amountCents = item.monthlyAmountCents,
+                        onClick = onEditItem?.let { cb -> { cb(item.id) } },
+                        onClickLabel = if (onEditItem != null) stringResource(R.string.action_edit) else null,
                     )
                 }
             }
@@ -292,12 +358,4 @@ private fun notwendigkeitsFarben(): Map<Necessity, Color> {
     val spur = MaterialTheme.colorScheme.surfaceContainerHighest
     val schritte = listOf(0f, 0.22f, 0.4f, 0.55f, 0.68f)
     return Necessity.entries.mapIndexed { i, n -> n to lerp(primary, spur, schritte[i]) }.toMap()
-}
-
-private fun Necessity.labelRes(): Int = when (this) {
-    Necessity.ESSENTIAL -> R.string.necessity_essential
-    Necessity.NECESSARY -> R.string.necessity_necessary
-    Necessity.WORTHWHILE -> R.string.necessity_worthwhile
-    Necessity.OPTIONAL -> R.string.necessity_optional
-    Necessity.UNNECESSARY -> R.string.necessity_unnecessary
 }

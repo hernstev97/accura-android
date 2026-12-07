@@ -233,6 +233,204 @@
     <string name="debug_fehler">Fehler</string>
     <string name="debug_cycle_scenario">Testdaten wechseln</string>
 
+    <!-- Menü & Aktionen -->
+    <string name="menu_hints">Einspar-Hinweise</string>
+    <string name="menu_manage">Daten verwalten</string>
+    <string name="menu_setup">Ersterfassung</string>
+    <string name="menu_settings">Einstellungen &amp; Sicherung</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="action_add">Hinzufügen</string>
+    <string name="action_archive">Archivieren</string>
+    <string name="action_restore">Wiederherstellen</string>
+    <string name="action_next">Weiter</string>
+    <string name="action_skip">Überspringen</string>
+    <string name="action_done">Fertig</string>
+    <string name="action_delete_confirm">Bestätigen</string>
+    <string name="action_manage_data">Verwalten</string>
+
+    <!-- Einspar-Hinweise -->
+    <string name="hints_title">Einspar-Hinweise</string>
+    <string name="hints_subtitle">Wo im Monat etwas frei werden kann</string>
+    <string name="hints_empty_title">Keine offenen Hinweise</string>
+    <string name="hints_empty_text">Aktuell gibt es keine Abos, Verträge oder Posten in den unteren Notwendigkeitsstufen.</string>
+    <string name="hints_type_subscriptions">Abos und Verträge</string>
+    <string name="hints_type_low_necessity">Niedrige Notwendigkeit</string>
+    <string name="hints_same_type_title">Mehrfach vorhanden: %1$s</string>
+    <string name="hints_same_type_body">Zusammen %1$s im Monat (%2$s im Jahr)</string>
+    <string name="hints_cancellation_open">Letzter Kündigungstag am %1$s</string>
+    <string name="hints_cancellation_days">Letzter Kündigungstag am %1$s (%2$s)</string>
+    <string name="hints_cancellation_today">Letzter Kündigungstag ist heute (%1$s)</string>
+    <string name="hints_cancellation_passed">Kündigungstermin vorbei (%1$s)</string>
+    <string name="hints_status_reopened">Geändert · wieder aktiv</string>
+    <string name="hints_waived_section">Bewusst so ausgeblendet (%1$d)</string>
+    <string name="hints_unwaive">Wieder anzeigen</string>
+    <string name="hints_overview_teaser_title">Einspar-Hinweise</string>
+    <string name="hints_overview_teaser_action">Hinweise ansehen</string>
+    <string name="hints_note_overlap">Abos mit niedriger Notwendigkeit erscheinen in beiden Hinweisen. Zähle ihre Beträge nicht zusammen.</string>
+
+    <!-- Stände aktualisieren -->
+    <string name="stands_title">Stände aktualisieren</string>
+    <string name="stands_empty_title">Noch nichts zu aktualisieren</string>
+    <string name="stands_empty_text">Trag zuerst mindestens ein Konto oder einen Kredit ein.</string>
+    <string name="stands_step_label" tools:ignore="PluralsCandidate">Stand %1$d von %2$d</string>
+    <string name="stands_type_account">Konto</string>
+    <string name="stands_type_pocket">Pocket in %1$s</string>
+    <string name="stands_type_debt">Kredit · Bankabgleich (freiwillig)</string>
+    <string name="stands_field_balance">Stand heute</string>
+    <string name="stands_field_debt_balance">Restschuld laut Bank-App</string>
+    <string name="stands_field_payoff_quote">Ablöseangebot laut Bank (optional)</string>
+    <string name="stands_hint_today">Wird mit Datum von heute (%1$s) gespeichert.</string>
+    <string name="stands_hint_debt">Vorausgefüllt mit dem aktuellen Wert laut Plan oder letztem Bankstand.</string>
+    <string name="stands_unchanged">Stimmt noch (Unverändert)</string>
+    <string name="stands_summary_title">Zusammenfassung</string>
+    <string name="stands_summary_subtitle">Alle Änderungen werden gemeinsam gespeichert (ganz oder gar nicht).</string>
+    <string name="stands_save_all">Alle Stände speichern</string>
+    <string name="stands_status_changed">Neu: %1$s</string>
+    <string name="stands_status_unchanged">Unverändert bestätigt (%1$s)</string>
+    <string name="stands_status_skipped">Übersprungen</string>
+    <string name="stands_done_title">%1$d Stände aktualisiert</string>
+    <string name="stands_done_text">Alle ausgewählten Stände wurden atomar mit heutigem Datum gespeichert.</string>
+    <string name="stands_back_to_overview">Zur Übersicht</string>
+    <string name="stands_filter_stale">Nur alte Stände (%1$d)</string>
+    <string name="stands_filter_all">Alle aktiven durchgehen (%1$d)</string>
+
+    <!-- Verwalten & Bearbeiten -->
+    <string name="manage_title">Daten verwalten</string>
+    <string name="manage_subtitle">Anlegen, bearbeiten und archivieren. Gelöscht wird nichts.</string>
+    <string name="manage_show_archived">Archivierte anzeigen</string>
+    <string name="manage_archived_badge">Archiviert</string>
+    <string name="manage_tab_all">Alle</string>
+    <string name="manage_tab_accounts">Konten</string>
+    <string name="manage_tab_budget">Budget</string>
+    <string name="manage_tab_debts">Kredite</string>
+    <string name="manage_tab_household">Haushalt</string>
+    <string name="manage_income_title">Einkommen &amp; Gehaltstag</string>
+    <string name="manage_income_unset">Noch nicht eingetragen</string>
+    <string name="manage_income_set">%1$s · Gehalt am %2$d.</string>
+    <string name="manage_income_only">%1$s · Gehaltstag fehlt</string>
+    <string name="manage_salary_only">Einkommen fehlt · Gehalt am %1$d.</string>
+    <string name="manage_add_account">Konto hinzufügen</string>
+    <string name="manage_add_pocket">Pocket hinzufügen</string>
+    <string name="manage_add_budget">Posten hinzufügen</string>
+    <string name="manage_add_debt">Kredit hinzufügen</string>
+    <string name="manage_add_household">Person hinzufügen</string>
+    <string name="manage_pocket_parent">In %1$s</string>
+
+    <!-- Formularfelder -->
+    <string name="field_income_monthly">Monatseinkommen</string>
+    <string name="field_salary_day">Gehaltstag im Monat (1–31, optional)</string>
+    <string name="field_account_name">Name des Kontos</string>
+    <string name="field_account_kind">Art des Kontos</string>
+    <string name="field_account_stand">Aktueller Kontostand (optional)</string>
+    <string name="field_pocket_name">Name des Pockets</string>
+    <string name="field_pocket_account">Zugehöriges Konto</string>
+    <string name="field_pocket_stand">Aktueller Stand (optional)</string>
+    <string name="field_budget_label">Bezeichnung</string>
+    <string name="field_budget_amount">Monatsbetrag</string>
+    <string name="field_budget_kind">Art</string>
+    <string name="budget_kind_expense">Ausgabe</string>
+    <string name="budget_kind_reserve">Rücklage</string>
+    <string name="field_budget_necessity">Notwendigkeit</string>
+    <string name="field_budget_category">Kategorie</string>
+    <string name="field_budget_due_day">Fälligkeitstag im Monat (1–31, optional)</string>
+    <string name="field_budget_contract_section">Vertrag &amp; Kündigungsfrist (optional)</string>
+    <string name="field_budget_contract_type">Art des Abos / Vertrags (z. B. Streaming)</string>
+    <string name="field_budget_contract_end">Vertragsende (JJJJ-MM-TT)</string>
+    <string name="field_budget_notice_unit">Kündigungsfrist</string>
+    <string name="notice_unit_none">Keine</string>
+    <string name="notice_unit_days">Tage</string>
+    <string name="notice_unit_months">Monate</string>
+    <string name="field_budget_notice_value">Frist (%1$s)</string>
+    <string name="field_note">Notiz (optional)</string>
+    <string name="field_debt_lender">Kreditgeber / Bezeichnung</string>
+    <string name="field_debt_kind">Art</string>
+    <string name="field_debt_principal">Ursprünglicher Betrag</string>
+    <string name="field_debt_nominal_rate">Sollzins in % (z. B. 5,00)</string>
+    <string name="field_debt_effective_rate">Effektiver Jahreszins in %</string>
+    <string name="field_debt_monthly_payment">Monatsrate</string>
+    <string name="field_debt_first_day">Erste Rate (JJJJ-MM-TT)</string>
+    <string name="field_debt_count">Anzahl der Raten (1–600)</string>
+    <string name="field_debt_final_payment">Abweichende Schlussrate (optional)</string>
+    <string name="field_debt_special">Erlaubte Sondertilgung / Jahr (optional)</string>
+    <string name="field_debt_bank_stand">Bestätigter Bankstand (optional)</string>
+    <string name="field_household_name">Name / Bezeichnung</string>
+    <string name="field_household_kcal">Kalorienziel pro Tag (kcal)</string>
+
+    <!-- Kalorienrechner (nur lokal, ohne Körperdaten zu speichern) -->
+    <string name="calorie_calc_toggle">Kalorienziel ausrechnen</string>
+    <string name="calorie_calc_note">Läuft nur auf diesem Gerät. Körperdaten werden nicht gespeichert.</string>
+    <string name="calorie_calc_weight">Gewicht in kg</string>
+    <string name="calorie_calc_height">Größe in cm</string>
+    <string name="calorie_calc_age">Alter in Jahren</string>
+    <string name="calorie_calc_variant">Formel-Variante (Mifflin-St Jeor)</string>
+    <string name="calorie_calc_male">Männlich</string>
+    <string name="calorie_calc_female">Weiblich</string>
+    <string name="calorie_calc_activity">Aktivität</string>
+    <string name="calorie_activity_low">Wenig Bewegung</string>
+    <string name="calorie_activity_light">Leicht aktiv</string>
+    <string name="calorie_activity_moderate">Mäßig aktiv</string>
+    <string name="calorie_activity_high">Sehr aktiv</string>
+    <string name="calorie_calc_result">Ergibt etwa %1$d kcal am Tag</string>
+    <string name="calorie_calc_apply">Wert übernehmen</string>
+
+    <!-- Tilgungsplan -->
+    <string name="schedule_open">Tilgungsplan ansehen</string>
+    <string name="schedule_title">Tilgungsplan · %1$s</string>
+    <string name="schedule_summary">Gesamtzins %1$s · Rest nach Plan %2$s</string>
+    <string name="schedule_row_title">Rate %1$d · %2$s</string>
+    <string name="schedule_row_detail">Zins %1$s · Tilgung %2$s · Rest %3$s</string>
+    <string name="schedule_state_paid">Bezahlt</string>
+    <string name="schedule_state_upcoming">Offen</string>
+    <string name="debt_record_stand">Bankstand eintragen</string>
+    <string name="debts_accrued_interest">inkl. %1$s aufgelaufene Zinsen</string>
+
+    <!-- Ersterfassung -->
+    <string name="setup_title">Ersterfassung</string>
+    <string name="setup_start">Ersterfassung starten</string>
+    <string name="setup_topic_income">Einkommen und Gehaltstag</string>
+    <string name="setup_topic_accounts">Konten</string>
+    <string name="setup_topic_pockets">Pockets (optional)</string>
+    <string name="setup_topic_budget">Feste Kosten und Rücklagen</string>
+    <string name="setup_topic_debts">Kredite und Ratenkäufe (optional)</string>
+    <string name="setup_topic_household">Haushalt (optional)</string>
+    <string name="setup_templates_accounts">Schnellvorlagen für Konten</string>
+    <string name="setup_templates_pockets">Schnellvorlagen für Pockets</string>
+    <string name="setup_templates_budget">Vorlagen für feste Kosten &amp; Rücklagen</string>
+    <string name="setup_templates_apply">Ausgewählte übernehmen</string>
+    <string name="setup_finish">Ersterfassung abschließen</string>
+    <string name="setup_income_lead">Trag dein monatliches Nettoeinkommen und den Gehaltstag ein. Beides lässt sich jederzeit anpassen.</string>
+    <string name="setup_accounts_lead">Wähle Vorlagen oder leg eigene Konten samt aktuellem Stand an.</string>
+    <string name="setup_pockets_lead">Pockets teilen dein Geld auf Konten gedanklich auf. Dieser Schritt ist optional.</string>
+    <string name="setup_budget_lead">Wähle typische Fixkosten und Rücklagen aus oder füge eigene Posten hinzu.</string>
+    <string name="setup_debts_lead">Trag laufende Kredite oder Ratenkäufe mit Vertragsdaten ein, damit accura den Weg auf null rechnet.</string>
+    <string name="setup_household_lead">Für spätere Haushaltsvergleiche: gespeichert wird nur das Kalorienziel je Person.</string>
+
+    <!-- Einstellungen, Export/Import & Testdaten -->
+    <string name="settings_title">Einstellungen &amp; Sicherung</string>
+    <string name="settings_local_title">Lokaler Modus</string>
+    <string name="settings_local_text">Alle Daten liegen direkt und verschlüsselungsbereit auf diesem Gerät. Keine Anmeldung erforderlich.</string>
+    <string name="settings_backup_section">Sicherung (JSON)</string>
+    <string name="settings_export_title">Daten als JSON exportieren</string>
+    <string name="settings_export_text">Sichert alle Konten, Stände, Budgetposten, Kredite, Hinweise und das Archiv in eine Datei.</string>
+    <string name="settings_export_success">Sicherung exportiert.</string>
+    <string name="settings_import_title">JSON-Sicherung einlesen</string>
+    <string name="settings_import_text">Ersetzt den aktuellen lokalen Stand durch eine gespeicherte Sicherungsdatei.</string>
+    <string name="settings_import_confirm_title">Lokale Daten ersetzen?</string>
+    <string name="settings_import_confirm_text">Der gesamte aktuelle Datenstand wird durch die gewählte JSON-Datei ersetzt.</string>
+    <string name="settings_import_success">Sicherung erfolgreich eingelesen.</string>
+    <string name="settings_sample_section">Test- &amp; Beispieldaten</string>
+    <string name="settings_load_sample">Anonyme Beispieldaten laden</string>
+    <string name="settings_load_sample_text">Lädt ausgedachte Konten, Budgetposten, Abos und Kredite zum Ausprobieren.</string>
+    <string name="settings_sample_loaded">Anonyme Beispieldaten geladen.</string>
+    <string name="settings_clear_all">Alle Daten zurücksetzen (Leerzustand)</string>
+    <string name="settings_clear_all_text">Leert die lokale Datenbank vollständig für einen Neustart von null.</string>
+    <string name="settings_clear_confirm_title">Alle lokalen Daten löschen?</string>
+    <string name="settings_clear_confirm_text">Alle Konten, Stände, Budgetposten, Kredite und Einstellungen auf diesem Gerät werden entfernt.</string>
+    <string name="settings_cleared">Datenbank zurückgesetzt.</string>
+    <string name="settings_actions_section">Einrichtung &amp; Pflege</string>
+
     <plurals name="days_ago">
         <item quantity="one">vor %d Tag</item>
         <item quantity="other">vor %d Tagen</item>
@@ -248,6 +446,10 @@
     <plurals name="payments_count">
         <item quantity="one">%d Rate</item>
         <item quantity="other">%d Raten</item>
+    </plurals>
+    <plurals name="hints_open_count">
+        <item quantity="one">%d offener Hinweis</item>
+        <item quantity="other">%d offene Hinweise</item>
     </plurals>
     <plurals name="relief_chart_description">
         <item quantity="one">Frei im Monat steigt in einer Stufe, ab %2$s auf %3$s.</item>

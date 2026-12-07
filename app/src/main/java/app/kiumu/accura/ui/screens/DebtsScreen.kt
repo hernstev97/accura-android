@@ -16,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,15 +38,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiumu.accura.R
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.DebtKind
+import app.kiumu.accura.data.model.DebtScheduleModel
 import app.kiumu.accura.data.model.DebtState
 import app.kiumu.accura.data.model.DebtView
 import app.kiumu.accura.data.model.DebtsModel
 import app.kiumu.accura.data.model.ReliefGroup
+import app.kiumu.accura.data.model.ScheduleRowState
 import app.kiumu.accura.data.model.ScheduleWarning
 import app.kiumu.accura.data.model.TrajectoryPoint
+import app.kiumu.accura.ui.katalog.Marke
+import kotlinx.coroutines.flow.Flow
 import app.kiumu.accura.ui.format.formatBps
 import app.kiumu.accura.ui.format.formatCents
 import app.kiumu.accura.ui.format.formatDay
@@ -95,17 +102,48 @@ import java.time.YearMonth
  * Rosa oder Rot. Expressive-Höhepunkt: der Stern an der nächsten auslaufenden Rate.
  */
 @Composable
-fun DebtsScreen(state: ViewState<DebtsModel>, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun DebtsScreen(
+    state: ViewState<DebtsModel>,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    onAddDebt: (() -> Unit)? = null,
+    onEditDebt: ((String) -> Unit)? = null,
+    onRecordBankStand: ((String, Long?) -> Unit)? = null,
+    scheduleSource: ((String, LocalDate) -> Flow<ViewState<DebtScheduleModel?>>)? = null,
+) {
     ViewStateHost(
         state = state,
         onRetry = onRetry,
         modifier = modifier,
-        empty = { Leerzustand(stringResource(R.string.debts_empty_title), stringResource(R.string.debts_empty_text)) },
-    ) { model, banner -> DebtsContent(model, banner) }
+        empty = {
+            Leerzustand(
+                stringResource(R.string.debts_empty_title),
+                stringResource(R.string.debts_empty_text),
+                aktion = if (onAddDebt != null) stringResource(R.string.manage_add_debt) else null,
+                onAktion = onAddDebt ?: {},
+            )
+        },
+    ) { model, banner ->
+        DebtsContent(
+            model = model,
+            banner = banner,
+            onAddDebt = onAddDebt,
+            onEditDebt = onEditDebt,
+            onRecordBankStand = onRecordBankStand,
+            scheduleSource = scheduleSource,
+        )
+    }
 }
 
 @Composable
-private fun DebtsContent(model: DebtsModel, banner: @Composable () -> Unit) {
+private fun DebtsContent(
+    model: DebtsModel,
+    banner: @Composable () -> Unit,
+    onAddDebt: (() -> Unit)?,
+    onEditDebt: ((String) -> Unit)?,
+    onRecordBankStand: ((String, Long?) -> Unit)?,
+    scheduleSource: ((String, LocalDate) -> Flow<ViewState<DebtScheduleModel?>>)?,
+) {
     val today = model.today
     val ziel = model.debtFreeDay.day?.let { YearMonth.from(it) }
     Ansicht(banner) {
@@ -140,7 +178,19 @@ private fun DebtsContent(model: DebtsModel, banner: @Composable () -> Unit) {
         )
 
         Abschnitt(stringResource(R.string.section_lenders), untertitel = stringResource(R.string.section_lenders_text))
-        Glaeubiger(model.debts, today)
+        Glaeubiger(
+            debts = model.debts,
+            today = today,
+            onEditDebt = onEditDebt,
+            onRecordBankStand = onRecordBankStand,
+            scheduleSource = scheduleSource,
+        )
+        if (onAddDebt != null) {
+            OutlinedButton(
+                onClick = onAddDebt,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.manage_add_debt)) }
+        }
 
         if (model.trajectory.size > 1) {
             Abschnitt(stringResource(R.string.section_trajectory), untertitel = stringResource(R.string.section_trajectory_text))
@@ -213,8 +263,15 @@ private fun ZielPlakette(ziel: YearMonth, pille: Boolean) {
 
 /** Gläubiger als Listengruppe. Ein Tipp öffnet die Einzelheiten des Kredits im Blatt. */
 @Composable
-private fun Glaeubiger(debts: List<DebtView>, today: LocalDate) {
+private fun Glaeubiger(
+    debts: List<DebtView>,
+    today: LocalDate,
+    onEditDebt: ((String) -> Unit)? = null,
+    onRecordBankStand: ((String, Long?) -> Unit)? = null,
+    scheduleSource: ((String, LocalDate) -> Flow<ViewState<DebtScheduleModel?>>)? = null,
+) {
     var offen by rememberSaveable { mutableStateOf<String?>(null) }
+    var tilgungsplanFuer by rememberSaveable { mutableStateOf<String?>(null) }
     Listengruppe {
         debts.forEach { debt ->
             zeile {
@@ -239,12 +296,54 @@ private fun Glaeubiger(debts: List<DebtView>, today: LocalDate) {
             }
         }
     }
-    debts.firstOrNull { it.id == offen }?.let { debt -> KreditBlatt(debt, today, onDismiss = { offen = null }) }
+    debts.firstOrNull { it.id == offen }?.let { debt ->
+        KreditBlatt(
+            debt = debt,
+            today = today,
+            onDismiss = { offen = null },
+            onOpenSchedule = if (scheduleSource != null && debt.state == DebtState.OK) {
+                {
+                    offen = null
+                    tilgungsplanFuer = debt.id
+                }
+            } else {
+                null
+            },
+            onEdit = onEditDebt?.let { cb ->
+                {
+                    offen = null
+                    cb(debt.id)
+                }
+            },
+            onRecordBankStand = onRecordBankStand?.let { cb ->
+                {
+                    offen = null
+                    cb(debt.id, debt.balance.value)
+                }
+            },
+        )
+    }
+    val scheduleDebtId = tilgungsplanFuer
+    if (scheduleDebtId != null && scheduleSource != null) {
+        TilgungsplanBlatt(
+            debtId = scheduleDebtId,
+            today = today,
+            scheduleSource = scheduleSource,
+            onDismiss = { tilgungsplanFuer = null },
+        )
+    }
 }
 
 /** Einzelheiten eines Kredits: Restschuld, Zustand, Raten, Zinsen, Ablösung, Abweichung, Warnungen, Rechenweg. */
 @Composable
-private fun KreditBlatt(debt: DebtView, today: LocalDate, onDismiss: () -> Unit) {
+private fun KreditBlatt(
+    debt: DebtView,
+    today: LocalDate,
+    onDismiss: () -> Unit,
+    onOpenSchedule: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
+    onRecordBankStand: (() -> Unit)? = null,
+) {
     Blatt(titel = debt.lender, onDismiss = onDismiss) {
         BetragGross(metricDisplayValue(debt.balance), style = MaterialTheme.typography.displaySmall)
         ZustandsChips(debt.balance, today)
@@ -267,12 +366,46 @@ private fun KreditBlatt(debt: DebtView, today: LocalDate, onDismiss: () -> Unit)
                 stringResource(R.string.debts_rates, formatBps(debt.terms.nominalRateBps), formatBps(debt.terms.effectiveRateBps)),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            debt.payoff?.let { Text(stringResource(R.string.debts_payoff_line, formatCents(it.maxCents)), style = MaterialTheme.typography.bodyLarge) }
+            debt.payoff?.let {
+                Text(stringResource(R.string.debts_payoff_line, formatCents(it.maxCents)), style = MaterialTheme.typography.bodyLarge)
+                if (it.accruedInterestCents > 0L) {
+                    Text(
+                        stringResource(R.string.debts_accrued_interest, formatCents(it.accruedInterestCents)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             debt.deviation?.let {
                 Text(stringResource(R.string.debts_deviation, formatSignedCents(it.differenceCents), formatDay(it.day, today)), style = MaterialTheme.typography.bodyLarge)
             }
             debt.warnings.forEach { warning ->
                 HinweisKarte(stringResource(R.string.debts_warning_title), stringResource(warning.textRes()))
+            }
+        }
+        if (onOpenSchedule != null) {
+            Button(
+                onClick = onOpenSchedule,
+                modifier = Modifier.fillMaxWidth().padding(top = Raster.Eng).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.schedule_open)) }
+        }
+        if (onEdit != null || onRecordBankStand != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+            ) {
+                if (onRecordBankStand != null) {
+                    OutlinedButton(
+                        onClick = onRecordBankStand,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.debt_record_stand)) }
+                }
+                if (onEdit != null) {
+                    OutlinedButton(
+                        onClick = onEdit,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.action_edit)) }
+                }
             }
         }
         Text(
@@ -281,6 +414,53 @@ private fun KreditBlatt(debt: DebtView, today: LocalDate, onDismiss: () -> Unit)
             modifier = Modifier.padding(top = Raster.Eng).semantics { heading() },
         )
         Rechenweg(debt.balance)
+    }
+}
+
+@Composable
+private fun TilgungsplanBlatt(
+    debtId: String,
+    today: LocalDate,
+    scheduleSource: (String, LocalDate) -> Flow<ViewState<DebtScheduleModel?>>,
+    onDismiss: () -> Unit,
+) {
+    val flow = androidx.compose.runtime.remember(debtId, today) { scheduleSource(debtId, today) }
+    val state by flow.collectAsStateWithLifecycle(initialValue = ViewState.Loading)
+    val model = (state as? ViewState.Data)?.model ?: return
+    Blatt(titel = stringResource(R.string.schedule_title, model.lender), onDismiss = onDismiss) {
+        Text(
+            stringResource(
+                R.string.schedule_summary,
+                formatCents(model.totalInterestCents),
+                formatCents(model.residualCents),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Listengruppe {
+            model.rows.forEach { row ->
+                zeile {
+                    ListenZeile(
+                        title = stringResource(R.string.schedule_row_title, row.index, formatDay(row.day, today)),
+                        supporting = stringResource(
+                            R.string.schedule_row_detail,
+                            formatCents(row.interestCents),
+                            formatCents(row.principalCents),
+                            formatCents(row.balanceAfterCents),
+                        ),
+                        amountCents = row.paymentCents,
+                        trailing = {
+                            Marke(
+                                stringResource(
+                                    if (row.state == ScheduleRowState.PAID) R.string.schedule_state_paid else R.string.schedule_state_upcoming,
+                                ),
+                            )
+                        },
+                        innen = GruppenZeileInnen,
+                    )
+                }
+            }
+        }
     }
 }
 

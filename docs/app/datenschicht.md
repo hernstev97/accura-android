@@ -1,17 +1,22 @@
 # Datenschicht
 
-> **Zweck:** Wie die App Antworten des Backends liest, welche Zustände es gibt und wie der Vertragstest arbeitet.
+> **Zweck:** Wie die App Daten lokal speichert und berechnet, wie das spätere Backend-Vertragsmodell aufgebaut ist und welche Zustände es gibt.
 
 ## Eine Schnittstelle
 
-`FinanceRepository` liefert je Ansicht einen `Flow<ViewState<Modell>>` und bekommt den heutigen Kalendertag in Stevens Zeitzone (Convex speichert Abfragen zwischen, eine Uhr im Server wäre falsch). `todayFlow` liefert den Tag und wechselt um Mitternacht, das ViewModel fragt dann neu. Hinter der Schnittstelle sitzt später der Convex-Client mit dem Clerk-Token. Heute gibt es:
+`FinanceRepository` liefert je Ansicht einen `Flow<ViewState<Modell>>` und bekommt den heutigen Kalendertag in Stevens Zeitzone (`todayFlow` liefert den Tag und wechselt um Mitternacht, das ViewModel fragt dann neu). Außerdem bietet die Schnittstelle Schreiboperationen (`updateSettings`, `saveAccount`, `setAccountActive`, `savePocket`, `setPocketActive`, `saveBudgetItem`, `setBudgetItemActive`, `saveDebt`, `setDebtActive`, `saveHouseholdMember`, `setHouseholdMemberActive`, `recordStands`, `setHintWaived`), den Tilgungsplan (`debtSchedule`), den lokalen Bestand (`records()`), JSON-Export/-Import sowie das Laden/Zurücksetzen anonymer Beispieldaten.
 
-- `FakeFinanceRepository` (`src/debug`): liest JSON aus den Assets, Szenario wählbar,
-- `NotConnectedFinanceRepository` (Release): immer `Error(NOT_CONNECTED)`.
+Aktuelle Implementierungen:
 
-## Modelle
+- `LocalFinanceRepository` (`data/local/`, aktiv in Debug und Release): speichert lokal in Room/SQLite (`AccuraDatabase`), validiert Eingaben über `Validation` und rechnet über den reinen Kotlin-Kern (`data/kern/`). Schreibaufrufe prüfen optionale `expected`-Schnappschüsse für optimistische Konflikterkennung; `recordStands` bucht atomar in einer Transaktion.
+- `FakeFinanceRepository` (`src/debug`): liest JSON aus den Assets für den Entwicklungs-Szenario- und Vertragstest-Pfad (`supportsEdits = false`).
+- `NotConnectedFinanceRepository`: Platzhalter ohne Verbindung (`Error(NOT_CONNECTED)`).
 
-`data/model/` spiegelt `convex/lib/views.ts` und `convex/lib/metric.ts` aus dem Backend (PR #2, Stand `bffc0bc`): `OverviewModel`, `BudgetModel`, `DebtsModel`, `UpcomingModel` und die Kennzahl `Metric` mit Wert, Art, Status, Datenalter und Rechenweg (`Step`). `debtSchedule` (Tilgungsplan eines Kredits) ist noch nicht abgebildet. Alle Modelle sind `@Serializable` (kotlinx.serialization):
+Ein späterer Convex-Client mit Clerk-Token lässt sich direkt hinter `FinanceRepository` und `AuthGateway` einsetzen; die lokale Oberfläche benötigt bis dahin keine Anmeldung (`LocalAuthGateway`, `canSignOut = false`).
+
+## Modelle und Rechenkern
+
+`data/model/` spiegelt die Fachmodelle (`OverviewModel`, `BudgetModel`, `DebtsModel`, `UpcomingModel`, `HintsModel`, `DebtScheduleModel`, `EditableRecords`) und die Kennzahl `Metric` mit Wert, Art (`MetricKind`: `RECORDED`, `PLANNED`, `ESTIMATED`, `CALCULATED`), Status, Datenalter und Rechenweg (`Step`). `data/kern/` setzt den Rechenkern in reinem Kotlin um (inkl. Audit 20.10.: Gehaltstag-Regel, aufgelaufene Zinsen bei Ablösesumme, `netWorth` als `ESTIMATED`, abgezahlte Kredite ohne Datenalter-Einfluss, Tilgungsplan und Einspar-Hinweise mit BGB §§ 187, 188 und Fingerabdruck für „Bewusst so“). Alle Modelle sind `@Serializable` (kotlinx.serialization):
 
 - Geld ist `Long` in Cent, Anteile `Int` in Basispunkten. Kein `Float`, kein `Double`.
 - Tage und Monate sind `LocalDate` und `YearMonth` (Format `JJJJ-MM-TT`, `JJJJ-MM`). Ein ungültiges Datum ist ein Lesefehler, kein Absturz.

@@ -20,9 +20,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,8 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -47,31 +47,60 @@ import app.kiumu.accura.AppGraph
 import app.kiumu.accura.R
 import app.kiumu.accura.auth.Session
 import app.kiumu.accura.data.ViewState
-import java.time.LocalDate
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
+import app.kiumu.accura.data.model.EditableRecords
+import app.kiumu.accura.data.model.HintItemStatus
+import app.kiumu.accura.data.todayFlow
+import app.kiumu.accura.nextWithData
 import app.kiumu.accura.ui.anmeldung.SignInScreen
 import app.kiumu.accura.ui.anmeldung.SignInStep
 import app.kiumu.accura.ui.anmeldung.SignInViewModel
 import app.kiumu.accura.ui.katalog.AccuraNavigationsleiste
 import app.kiumu.accura.ui.katalog.Laden
+import app.kiumu.accura.ui.katalog.LightbulbIcon
 import app.kiumu.accura.ui.katalog.NavigationsZiel
 import app.kiumu.accura.ui.katalog.SwapIcon
-import app.kiumu.accura.nextWithData
-import app.kiumu.accura.ui.navigation.Destination
 import app.kiumu.accura.ui.navigation.DebugRoute
+import app.kiumu.accura.ui.navigation.Destination
+import app.kiumu.accura.ui.navigation.EinstellungenRoute
+import app.kiumu.accura.ui.navigation.ErsterfassungRoute
+import app.kiumu.accura.ui.navigation.HinweiseRoute
+import app.kiumu.accura.ui.navigation.StaendeRoute
+import app.kiumu.accura.ui.navigation.VerwaltenRoute
+import app.kiumu.accura.ui.screens.AccountEditSheet
+import app.kiumu.accura.ui.screens.BudgetItemEditSheet
 import app.kiumu.accura.ui.screens.BudgetScreen
-import app.kiumu.accura.ui.screens.DebtsScreen
 import app.kiumu.accura.ui.screens.DebugScreen
+import app.kiumu.accura.ui.screens.DebtBankStandSheet
+import app.kiumu.accura.ui.screens.DebtEditSheet
+import app.kiumu.accura.ui.screens.DebtsScreen
+import app.kiumu.accura.ui.screens.EinstellungenScreen
+import app.kiumu.accura.ui.screens.ErsterfassungScreen
+import app.kiumu.accura.ui.screens.HinweiseScreen
+import app.kiumu.accura.ui.screens.PocketEditSheet
 import app.kiumu.accura.ui.screens.OverviewScreen
+import app.kiumu.accura.ui.screens.SettingsEditSheet
+import app.kiumu.accura.ui.screens.StaendeScreen
 import app.kiumu.accura.ui.screens.UpcomingScreen
+import app.kiumu.accura.ui.screens.VerwaltenScreen
 import app.kiumu.accura.ui.screens.ViewStateViewModel
 import app.kiumu.accura.ui.theme.AccuraTheme
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+
+private sealed interface QuickSheet {
+    data object Settings : QuickSheet
+    data class Account(val id: String?) : QuickSheet
+    data class Pocket(val id: String?) : QuickSheet
+    data class BudgetItem(val id: String?) : QuickSheet
+    data class Debt(val id: String?) : QuickSheet
+    data class DebtStand(val id: String, val suggestedCents: Long?) : QuickSheet
+}
 
 /**
- * Wurzel der App. Die Anmeldung ist ein Zustand, keine Route: Wer nicht angemeldet ist, erreicht
- * keine Ansicht, auch nicht über Zurück oder einen Deep Link. Beim Abmelden verschwindet der ganze
- * angemeldete Teil samt seiner ViewModels, es bleiben keine Finanzdaten im Speicher hängen.
+ * Wurzel der App. Im lokalen Modus ist `graph.auth.session` direkt `Session.SignedIn`,
+ * sodass die App ohne Login-Schranke in die lokale Datenbank startet.
  */
 @Composable
 fun AccuraApp(
@@ -94,8 +123,6 @@ fun AccuraApp(
 
 @Composable
 private fun SignInRoute(graph: AppGraph) {
-    // Der ViewModel-Speicher dieser Route ist der eigene aus SessionScope und geht beim Drehen verloren.
-    // Schritt und E-Mail liegen deshalb zusätzlich im gespeicherten Compose-Zustand der Activity.
     var savedStep by rememberSaveable { mutableStateOf(SignInStep.EMAIL.name) }
     var savedEmail by rememberSaveable { mutableStateOf("") }
     val viewModel = viewModel<SignInViewModel>(
@@ -124,11 +151,6 @@ private fun SignInRoute(graph: AppGraph) {
     )
 }
 
-/**
- * Eigener ViewModel-Speicher je Sitzungszustand, geleert beim Wechsel: Nach dem Abmelden zeigt die
- * Anmeldung wieder den ersten Schritt (keine alte Adresse, kein halber Code), nach dem Anmelden
- * bleiben keine Anmeldedaten übrig.
- */
 @Composable
 private fun SessionScope(content: @Composable () -> Unit) {
     val owner = remember {
@@ -147,18 +169,34 @@ private fun MainScaffold(graph: AppGraph) {
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val current = Destination.entries.firstOrNull { it.route == route }
-    val onDebug = route == DebugRoute
+    val isSubRoute = route != null && current == null
     var menuOpen by remember { mutableStateOf(false) }
+    var quickSheet by remember { mutableStateOf<QuickSheet?>(null) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val platzhalterText = stringResource(R.string.placeholder_capture)
-    // Platzhalter-Ziel im Prototyp: Eintragen kommt mit der Ersterfassung (Phase 3). Ein kurzer Hinweis
-    // statt eines toten Knopfs; TalkBack liest ihn vor.
-    val platzhalter: () -> Unit = {
+    val showMessage: (String) -> Unit = { msg ->
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(platzhalterText)
+            snackbar.showSnackbar(msg)
         }
+    }
+    val platzhalter: () -> Unit = { showMessage(platzhalterText) }
+
+    val today by remember(graph.clock) { graph.clock.todayFlow() }
+        .collectAsStateWithLifecycle(initialValue = ZonedDateTime.now(graph.clock).toLocalDate())
+    val records by graph.finance.records().collectAsStateWithLifecycle(initialValue = EditableRecords())
+    val hintsFlow = remember(today, graph.finance) { graph.finance.hints(today) }
+    val hintsState by hintsFlow.collectAsStateWithLifecycle(initialValue = ViewState.Loading)
+    val openHintsCount = (hintsState as? ViewState.Data)?.model?.hints
+        ?.flatMap { it.items }
+        ?.filter { it.status != HintItemStatus.WAIVED }
+        ?.distinctBy { it.id }
+        ?.size ?: 0
+
+    val canEdit = graph.finance.supportsEdits
+    val navigateTo: (String) -> Unit = { dest ->
+        navController.navigate(dest) { launchSingleTop = true }
     }
 
     Scaffold(
@@ -168,14 +206,19 @@ private fun MainScaffold(graph: AppGraph) {
                 title = {
                     Text(
                         when {
-                            onDebug -> stringResource(R.string.debug_title)
+                            route == DebugRoute -> stringResource(R.string.debug_title)
+                            route == HinweiseRoute -> stringResource(R.string.hints_title)
+                            route == StaendeRoute -> stringResource(R.string.stands_title)
+                            route == VerwaltenRoute -> stringResource(R.string.manage_title)
+                            route == ErsterfassungRoute -> stringResource(R.string.setup_title)
+                            route == EinstellungenRoute -> stringResource(R.string.settings_title)
                             current != null -> stringResource(current.label)
                             else -> stringResource(R.string.app_name)
                         },
                     )
                 },
                 navigationIcon = {
-                    if (onDebug) {
+                    if (isSubRoute) {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
@@ -183,11 +226,14 @@ private fun MainScaffold(graph: AppGraph) {
                 },
                 actions = {
                     val tools = graph.debugTools
-                    if (tools != null && current != null) {
-                        // Nur Debug-Build: Testdaten wechseln, ohne die Ansicht zu verlassen. So sind
-                        // Formwechsel und Zahlbewegung im Prototyp zu sehen.
+                    if (tools != null && tools.supportsScenarios && current != null) {
                         IconButton(onClick = { tools.select(tools.scenario.value.nextWithData()) }) {
                             Icon(SwapIcon, contentDescription = stringResource(R.string.debug_cycle_scenario))
+                        }
+                    }
+                    if (canEdit && current != null) {
+                        IconButton(onClick = { navigateTo(HinweiseRoute) }) {
+                            Icon(LightbulbIcon, contentDescription = stringResource(R.string.menu_hints))
                         }
                     }
                     Box {
@@ -195,22 +241,61 @@ private fun MainScaffold(graph: AppGraph) {
                             Icon(Icons.Default.AccountCircle, contentDescription = stringResource(R.string.menu_account))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (canEdit) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_update_stands)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        navigateTo(StaendeRoute)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_hints)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        navigateTo(HinweiseRoute)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_manage)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        navigateTo(VerwaltenRoute)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_setup)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        navigateTo(ErsterfassungRoute)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_settings)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        navigateTo(EinstellungenRoute)
+                                    },
+                                )
+                            }
                             if (graph.debugTools != null) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.menu_debug)) },
                                     onClick = {
                                         menuOpen = false
-                                        navController.navigate(DebugRoute) { launchSingleTop = true }
+                                        navigateTo(DebugRoute)
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.menu_sign_out)) },
-                                onClick = {
-                                    menuOpen = false
-                                    scope.launch { graph.auth.signOut() }
-                                },
-                            )
+                            if (graph.auth.canSignOut) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_sign_out)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        scope.launch { graph.auth.signOut() }
+                                    },
+                                )
+                            }
                         }
                     }
                 },
@@ -244,22 +329,149 @@ private fun MainScaffold(graph: AppGraph) {
         ) {
             composable(Destination.Overview.route) {
                 ViewRoute(graph, graph.finance::overview) { state, retry ->
-                    OverviewScreen(state, retry, onStaendeAktualisieren = platzhalter)
+                    OverviewScreen(
+                        state = state,
+                        onRetry = retry,
+                        onStaendeAktualisieren = if (canEdit) ({ navigateTo(StaendeRoute) }) else platzhalter,
+                        onStartErsterfassung = if (canEdit) ({ navigateTo(ErsterfassungRoute) }) else null,
+                        openHintsCount = if (canEdit) openHintsCount else 0,
+                        onOpenHints = if (canEdit) ({ navigateTo(HinweiseRoute) }) else null,
+                        onEditAccount = if (canEdit) ({ id -> quickSheet = QuickSheet.Account(id) }) else null,
+                        onEditPocket = if (canEdit) ({ id -> quickSheet = QuickSheet.Pocket(id) }) else null,
+                    )
                 }
             }
             composable(Destination.Upcoming.route) {
                 ViewRoute(graph, graph.finance::upcoming) { state, retry ->
-                    UpcomingScreen(state, retry, onGehaltstagEintragen = platzhalter)
+                    UpcomingScreen(
+                        state = state,
+                        onRetry = retry,
+                        onGehaltstagEintragen = if (canEdit) ({ quickSheet = QuickSheet.Settings }) else platzhalter,
+                    )
                 }
             }
             composable(Destination.Budget.route) {
-                ViewRoute(graph, graph.finance::budget) { state, retry -> BudgetScreen(state, retry) }
+                ViewRoute(graph, graph.finance::budget) { state, retry ->
+                    BudgetScreen(
+                        state = state,
+                        onRetry = retry,
+                        onEditIncome = if (canEdit) ({ quickSheet = QuickSheet.Settings }) else null,
+                        onEditItem = if (canEdit) ({ id -> quickSheet = QuickSheet.BudgetItem(id) }) else null,
+                        onAddItem = if (canEdit) ({ quickSheet = QuickSheet.BudgetItem(null) }) else null,
+                        onOpenHints = if (canEdit && openHintsCount > 0) ({ navigateTo(HinweiseRoute) }) else null,
+                    )
+                }
             }
             composable(Destination.Debts.route) {
-                ViewRoute(graph, graph.finance::debts) { state, retry -> DebtsScreen(state, retry) }
+                ViewRoute(graph, graph.finance::debts) { state, retry ->
+                    DebtsScreen(
+                        state = state,
+                        onRetry = retry,
+                        onAddDebt = if (canEdit) ({ quickSheet = QuickSheet.Debt(null) }) else null,
+                        onEditDebt = if (canEdit) ({ id -> quickSheet = QuickSheet.Debt(id) }) else null,
+                        onRecordBankStand = if (canEdit) ({ id, suggested -> quickSheet = QuickSheet.DebtStand(id, suggested) }) else null,
+                        scheduleSource = if (canEdit) graph.finance::debtSchedule else null,
+                    )
+                }
             }
-            composable(DebugRoute) { graph.debugTools?.let { DebugScreen(it) } }
+            composable(HinweiseRoute) {
+                ViewRoute(graph, graph.finance::hints) { state, retry ->
+                    HinweiseScreen(
+                        state = state,
+                        onRetry = retry,
+                        onSetWaived = { itemId, waived ->
+                            scope.launch { graph.finance.setHintWaived(itemId, waived) }
+                        },
+                    )
+                }
+            }
+            composable(StaendeRoute) {
+                StaendeScreen(
+                    records = records,
+                    today = today,
+                    repository = graph.finance,
+                    onStartOnboarding = { navigateTo(ErsterfassungRoute) },
+                    onDone = { navController.popBackStack() },
+                )
+            }
+            composable(VerwaltenRoute) {
+                VerwaltenScreen(
+                    records = records,
+                    today = today,
+                    repository = graph.finance,
+                )
+            }
+            composable(ErsterfassungRoute) {
+                ErsterfassungScreen(
+                    records = records,
+                    today = today,
+                    repository = graph.finance,
+                    onExit = { navController.popBackStack() },
+                )
+            }
+            composable(EinstellungenRoute) {
+                EinstellungenScreen(
+                    today = today,
+                    repository = graph.finance,
+                    showDebugEntry = graph.debugTools != null,
+                    onOpenSetup = { navigateTo(ErsterfassungRoute) },
+                    onOpenManage = { navigateTo(VerwaltenRoute) },
+                    onOpenDebug = { navigateTo(DebugRoute) },
+                    onShowMessage = showMessage,
+                )
+            }
+            composable(DebugRoute) {
+                graph.debugTools?.let {
+                    DebugScreen(
+                        tools = it,
+                        repository = if (canEdit) graph.finance else null,
+                        today = today,
+                    )
+                }
+            }
         }
+    }
+
+    when (val sheet = quickSheet) {
+        QuickSheet.Settings -> SettingsEditSheet(
+            current = records.settings,
+            repository = graph.finance,
+            onDismiss = { quickSheet = null },
+        )
+        is QuickSheet.Account -> AccountEditSheet(
+            existing = sheet.id?.let { id -> records.accounts.firstOrNull { it.id == id } },
+            today = today,
+            repository = graph.finance,
+            onDismiss = { quickSheet = null },
+        )
+        is QuickSheet.Pocket -> PocketEditSheet(
+            existing = sheet.id?.let { id -> records.pockets.firstOrNull { it.id == id } },
+            activeAccounts = records.accounts.filter { it.active },
+            today = today,
+            repository = graph.finance,
+            onDismiss = { quickSheet = null },
+        )
+        is QuickSheet.BudgetItem -> BudgetItemEditSheet(
+            existing = sheet.id?.let { id -> records.budgetItems.firstOrNull { it.id == id } },
+            repository = graph.finance,
+            onDismiss = { quickSheet = null },
+        )
+        is QuickSheet.Debt -> DebtEditSheet(
+            existing = sheet.id?.let { id -> records.debts.firstOrNull { it.id == id } },
+            today = today,
+            repository = graph.finance,
+            onDismiss = { quickSheet = null },
+        )
+        is QuickSheet.DebtStand -> records.debts.firstOrNull { it.id == sheet.id }?.let { debt ->
+            DebtBankStandSheet(
+                debt = debt,
+                suggestedBalanceCents = sheet.suggestedCents,
+                today = today,
+                repository = graph.finance,
+                onDismiss = { quickSheet = null },
+            )
+        }
+        null -> Unit
     }
 }
 

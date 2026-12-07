@@ -3,10 +3,15 @@ package app.kiumu.accura.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -14,25 +19,46 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kiumu.accura.DebugScenario
 import app.kiumu.accura.DebugTools
 import app.kiumu.accura.R
+import app.kiumu.accura.data.FinanceRepository
 import app.kiumu.accura.ui.katalog.Abschnitt
 import app.kiumu.accura.ui.katalog.Ansicht
 import app.kiumu.accura.ui.katalog.KatalogInhalt
+import java.time.LocalDate
+import kotlinx.coroutines.launch
 
-/** Verstecktes Debug-Menü: Szenario der Fake-Daten wählen, darunter der Bausteinkatalog. */
+/** Verstecktes Debug-Menü: Szenario/Beispieldaten wählen, darunter der Bausteinkatalog. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DebugScreen(tools: DebugTools, modifier: Modifier = Modifier) {
+fun DebugScreen(
+    tools: DebugTools,
+    modifier: Modifier = Modifier,
+    repository: FinanceRepository? = null,
+    today: LocalDate = LocalDate.now(),
+) {
     val current by tools.scenario.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     Ansicht(banner = {}, modifier = modifier) {
-        Abschnitt(stringResource(R.string.debug_scenario))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DebugScenario.entries.forEach { scenario ->
-                FilterChip(
-                    selected = scenario == current,
-                    onClick = { tools.select(scenario) },
-                    label = { Text(stringResource(scenario.label())) },
-                )
+        if (tools.supportsScenarios) {
+            Abschnitt(stringResource(R.string.debug_scenario))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DebugScenario.entries.forEach { scenario ->
+                    FilterChip(
+                        selected = scenario == current,
+                        onClick = { tools.select(scenario) },
+                        label = { Text(stringResource(scenario.label())) },
+                    )
+                }
             }
+        } else if (repository != null) {
+            Abschnitt(stringResource(R.string.settings_sample_section))
+            Button(
+                onClick = { scope.launch { repository.loadSampleData(today) } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.settings_load_sample)) }
+            OutlinedButton(
+                onClick = { scope.launch { repository.clearAllData() } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.settings_clear_all)) }
         }
         KatalogInhalt()
     }

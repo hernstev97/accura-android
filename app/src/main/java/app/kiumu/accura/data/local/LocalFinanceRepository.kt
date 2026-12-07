@@ -77,6 +77,8 @@ class LocalFinanceRepository(
 
     private val dao = db.dao()
 
+    override val supportsEdits: Boolean = true
+
     private data class SnapshotTables(
         val settings: UserSettingsEntity?,
         val accounts: List<AccountEntity>,
