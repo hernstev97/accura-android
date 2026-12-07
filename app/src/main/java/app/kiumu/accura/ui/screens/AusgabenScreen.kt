@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -56,6 +58,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.CategoryBudgetComparison
@@ -274,7 +277,7 @@ private fun AusgabenContent(
     }
 }
 
-/** Ruhige Kopfzeile mit Titel + Buchungszahl links und dezenten Tonal-Buttons für CSV-Import & + Buchen rechts. */
+/** Ruhige Kopfzeile mit Titel + Buchungszahl links und zwei harmonischen runden Tonal-Icon-Buttons rechts. */
 @Composable
 private fun AusgabenKopfzeile(
     transactionCount: Int,
@@ -297,11 +300,12 @@ private fun AusgabenKopfzeile(
                 )
             }
             if (onAddTransaction != null) {
-                TonalAktionsPille(
-                    text = stringResource(R.string.spending_action_book_short),
+                TonalIconKnopf(
                     icon = AddIcon,
-                    onClick = onAddTransaction,
                     beschreibung = stringResource(R.string.spending_add_button),
+                    onClick = onAddTransaction,
+                    flaeche = MaterialTheme.colorScheme.primaryContainer,
+                    inhaltFarbe = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }
@@ -309,34 +313,44 @@ private fun AusgabenKopfzeile(
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = stringResource(R.string.spending_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = countText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (onImportCsv != null || onAddTransaction != null) {
-                aktionen()
-            }
-        } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(
+                    text = stringResource(R.string.spending_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = countText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (onImportCsv != null || onAddTransaction != null) {
+                    aktionen()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(R.string.spending_title),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
@@ -493,7 +507,7 @@ private fun AusgabenHeroKarte(
                 }
             }
             if (barPoints.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 SaeulenDiagramm(
                     punkte = barPoints,
                     beschreibung = stringResource(
@@ -501,7 +515,7 @@ private fun AusgabenHeroKarte(
                         formatMonth(model.selectedMonth),
                         formatCents(model.confirmedExpensesCents),
                     ),
-                    hoehe = 104.dp,
+                    hoehe = 84.dp,
                 )
             }
         }
@@ -591,7 +605,7 @@ private fun VergleichsZeile(
             val badgeFg = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurfaceVariant else tone.colors().onContainer
             val iconTint = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurfaceVariant else tone.colors().accent
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(14.dp),
                 color = badgeBg,
                 contentColor = badgeFg,
             ) {
@@ -616,21 +630,84 @@ private fun VergleichsZeile(
             } else {
                 stringResource(R.string.spending_compare_tab_avg_n, comparison.threeMonthSampleCount)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            val stacked = LocalDensity.current.fontScale >= StackedFontScale
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                TonalFilterPille(
-                    label = stringResource(R.string.spending_compare_tab_prev),
-                    selected = !showAvg,
-                    onClick = { onToggleAvg(false) },
-                )
-                TonalFilterPille(
-                    label = avgTabLabel,
-                    selected = showAvg,
-                    onClick = { onToggleAvg(true) },
-                )
+                if (stacked) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SegmentAuswahlKnopf(
+                            label = stringResource(R.string.spending_compare_tab_prev),
+                            selected = !showAvg,
+                            onClick = { onToggleAvg(false) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        SegmentAuswahlKnopf(
+                            label = avgTabLabel,
+                            selected = showAvg,
+                            onClick = { onToggleAvg(true) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        SegmentAuswahlKnopf(
+                            label = stringResource(R.string.spending_compare_tab_prev),
+                            selected = !showAvg,
+                            onClick = { onToggleAvg(false) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SegmentAuswahlKnopf(
+                            label = avgTabLabel,
+                            selected = showAvg,
+                            onClick = { onToggleAvg(true) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun SegmentAuswahlKnopf(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected },
+        shape = RoundedCornerShape(15.dp),
+        color = bg,
+        contentColor = fg,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                softWrap = false,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -754,20 +831,31 @@ private fun DraftCompactRow(
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = selectedCategory,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = if (stacked) Int.MAX_VALUE else 1,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+                    if (stacked) {
+                        Text(
+                            text = selectedCategory,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    } else {
+                        Text(
+                            text = selectedCategory,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            softWrap = false,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 13.sp, stepSize = 1.sp),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
                     Icon(
                         Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -804,7 +892,7 @@ private fun DraftCompactRow(
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 categoryButton(Modifier.weight(1f))
@@ -822,6 +910,8 @@ private fun DraftCompactRow(
                         onClick = { onConfirm(draft.id, selectedCategory, rememberRule) },
                         flaeche = MaterialTheme.colorScheme.primary,
                         inhaltFarbe = MaterialTheme.colorScheme.onPrimary,
+                        innenHorizontal = 12.dp,
+                        iconAbstand = 4.dp,
                     )
                 }
             }
@@ -1343,12 +1433,14 @@ private fun BuchungenBereich(
                                 IconScheibe(
                                     icon = categoryIcon(tx.category, isIncome),
                                     tone = categoryTone(tx.category, isIncome),
+                                    groesse = 38.dp,
+                                    iconGroesse = 19.dp,
                                 )
                             },
                             onClick = onEditTransaction?.let { cb -> { cb(tx) } },
                             onClickLabel = if (onEditTransaction != null) stringResource(R.string.action_edit) else null,
                             innen = GruppenZeileInnen,
-                            betragStil = MaterialTheme.typography.titleMedium,
+                            betragStil = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             betragFarbe = if (isIncome) AccuraTheme.colors.free.accent else Color.Unspecified,
                             mitVorzeichen = isIncome,
                         )

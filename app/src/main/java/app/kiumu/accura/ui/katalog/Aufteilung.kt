@@ -105,7 +105,7 @@ fun Ring(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.padding(staerke + 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(staerke + 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             content = mitte,
@@ -169,8 +169,8 @@ private fun RingLegendeKachel(
         contentColor = hauptText,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

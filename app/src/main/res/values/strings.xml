@@ -146,15 +146,12 @@
     <string name="overview_hero_income">%1$s / Monat</string>
     <string name="overview_ring_center_sub">%1$s · %2$s</string>
     <string name="overview_until_salary_title">Bis zum nächsten Gehalt</string>
-    <string name="overview_until_salary_per_day">%1$s / Tag</string>
-    <string name="overview_until_salary_per_week">%1$s / Woche</string>
-    <string name="overview_until_salary_rest">%1$s Rest</string>
     <string name="overview_until_salary_negative">Kein freier Rahmen bis zum Gehalt</string>
     <string name="overview_tile_reserves_short">In Pockets</string>
     <string name="overview_tile_buffer_short">Nötige Kosten</string>
     <string name="overview_tile_debt_short">Nach Plan</string>
     <string name="overview_debt_remaining">Restschuld</string>
-    <string name="overview_relief_compact">%1$s · ab %2$s</string>
+    <string name="overview_relief_compact">%1$s · %2$s</string>
     <string name="overview_relief_after_compact">Danach frei: %1$s</string>
     <string name="overview_stand_today_short">heute</string>
     <string name="overview_stand_from_short">%1$s</string>
@@ -591,7 +588,6 @@
     <string name="spending_overview_teaser_title">Tägliche Ausgaben</string>
     <string name="spending_overview_teaser_spent">%1$s im %2$s ausgegeben</string>
     <string name="spending_overview_teaser_action">Tägliche Ausgaben öffnen</string>
-    <string name="spending_action_book_short">Buchen</string>
     <string name="spending_month_prev">Vorheriger Monat</string>
     <string name="spending_month_next">Nächster Monat</string>
     <string name="spending_hero_income_pill">Eingänge %1$s</string>

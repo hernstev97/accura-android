@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.AccountKind
@@ -59,6 +60,8 @@ import app.kiumu.accura.ui.format.formatPercent
 import app.kiumu.accura.ui.katalog.Abschnitt
 import app.kiumu.accura.ui.katalog.Ansicht
 import app.kiumu.accura.ui.katalog.BankIcon
+import app.kiumu.accura.ui.katalog.Betrag
+import app.kiumu.accura.ui.katalog.BetragGross
 import app.kiumu.accura.ui.katalog.CashIcon
 import app.kiumu.accura.ui.katalog.ClockIcon
 import app.kiumu.accura.ui.katalog.DatenalterChip
@@ -289,10 +292,11 @@ private fun OverviewKopfzeile(
         if (freshMeta != null) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 Box(
                     modifier = Modifier
+                        .padding(top = 5.dp)
                         .size(7.dp)
                         .clip(CircleShape)
                         .background(AccuraTheme.colors.free.accent),
@@ -403,7 +407,7 @@ private fun EinkommensHeroKarte(split: IncomeSplit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
+                .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Ring(
@@ -413,8 +417,8 @@ private fun EinkommensHeroKarte(split: IncomeSplit) {
                     formatCents(split.incomeCents),
                     anteile.joinToString(", ") { "${it.name} ${it.prozent ?: formatCents(it.part.cents)}" },
                 ),
-                modifier = Modifier.width(if (stacked) 216.dp else 192.dp),
-                staerke = 18.dp,
+                modifier = Modifier.width(if (stacked) 216.dp else 176.dp),
+                staerke = 16.dp,
             ) {
                 frei?.let { f ->
                     HeroBetrag(
@@ -427,11 +431,11 @@ private fun EinkommensHeroKarte(split: IncomeSplit) {
                     val unterText = f.sharePercent?.let {
                         stringResource(R.string.overview_ring_center_sub, statusWort, formatPercent(it.coerceAtLeast(-999)))
                     } ?: statusWort
-                    Text(
+                    BetragGross(
                         text = unterText,
-                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        style = MaterialTheme.typography.labelMedium,
                         color = mitteUnterFarbe,
-                        textAlign = TextAlign.Center,
+                        minFontSize = 8.sp,
                     )
                 }
             }
@@ -592,53 +596,69 @@ private fun BisGehaltFokusKarte(model: OverviewModel) {
                 color = zusatz,
             )
         } else if (!salaryMissing && dailyCents != null) {
-            val dailyText = stringResource(R.string.overview_until_salary_per_day, formatCents(dailyCents))
-            val weeklyText = weeklyCents?.let { cents ->
-                stringResource(
-                    if (isPartialWeek) R.string.overview_until_salary_rest else R.string.overview_until_salary_per_week,
-                    formatCents(cents),
-                )
-            }
+            val weeklyLabel = stringResource(
+                if (isPartialWeek) R.string.allowance_partial_week_label else R.string.allowance_weekly_label,
+            )
+            val dailyLabel = stringResource(R.string.allowance_daily_label)
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 shape = RoundedCornerShape(14.dp),
                 color = textFarbe.copy(alpha = 0.08f),
                 contentColor = textFarbe,
             ) {
-                if (stacked || weeklyText == null) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(dailyText, style = MaterialTheme.typography.labelLarge.tabular(), fontWeight = FontWeight.SemiBold)
-                        weeklyText?.let {
-                            Text(it, style = MaterialTheme.typography.labelLarge.tabular(), color = zusatz)
+                when {
+                    weeklyCents == null -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(dailyLabel, style = MaterialTheme.typography.labelMedium, color = zusatz)
+                            Betrag(
+                                cents = dailyCents,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textFarbe,
+                                autoShrink = true,
+                            )
                         }
                     }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = dailyText,
-                            style = MaterialTheme.typography.labelLarge.tabular(),
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(16.dp)
-                                .background(textFarbe.copy(alpha = 0.22f)),
-                        )
-                        Text(
-                            text = weeklyText,
-                            style = MaterialTheme.typography.labelLarge.tabular(),
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
+                    stacked -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column {
+                                Text(dailyLabel, style = MaterialTheme.typography.labelSmall, color = zusatz)
+                                Betrag(dailyCents, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, autoShrink = true)
+                            }
+                            Column {
+                                Text(weeklyLabel, style = MaterialTheme.typography.labelSmall, color = zusatz)
+                                Betrag(weeklyCents, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, autoShrink = true)
+                            }
+                        }
+                    }
+                    else -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(dailyLabel, style = MaterialTheme.typography.labelSmall, color = zusatz)
+                                Betrag(dailyCents, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, autoShrink = true)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(28.dp)
+                                    .background(textFarbe.copy(alpha = 0.2f)),
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(weeklyLabel, style = MaterialTheme.typography.labelSmall, color = zusatz)
+                                Betrag(weeklyCents, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, autoShrink = true)
+                            }
+                        }
                     }
                 }
             }

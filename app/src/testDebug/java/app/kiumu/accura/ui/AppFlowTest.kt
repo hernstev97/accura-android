@@ -150,7 +150,7 @@ class AppFlowTest {
     fun `Ein Tipp auf eine Kachel öffnet das Blatt mit Rechenweg`() {
         start()
         signIn()
-        rule.onNode(hasClickAction() and hasText("Jetzt verfügbar")).performClick()
+        rule.onNode(hasClickAction() and hasText("Jetzt verfügbar")).performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("So gerechnet")).fetchSemanticsNodes().isNotEmpty() }
         // Steht nur im Rechenweg des Blatts, nicht auf der Übersicht.
         text("Art: eingetragen. Status: belastbar.").assertExists()

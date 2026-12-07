@@ -138,6 +138,7 @@ fun BetragGross(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     style: TextStyle = MaterialTheme.typography.displayMedium,
+    minFontSize: androidx.compose.ui.unit.TextUnit = MinSize,
 ) {
     Text(
         text = text,
@@ -146,7 +147,7 @@ fun BetragGross(
         color = color,
         softWrap = false,
         maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = MinSize, maxFontSize = style.fontSize, stepSize = 1.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = minFontSize, maxFontSize = style.fontSize, stepSize = 1.sp),
     )
 }
 

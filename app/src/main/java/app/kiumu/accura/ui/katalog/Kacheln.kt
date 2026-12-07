@@ -205,8 +205,12 @@ fun TonalIconKnopf(
     indikatorFarbe: Color? = null,
     enabled: Boolean = true,
 ) {
-    val effektiveFlaeche = if (enabled) flaeche else flaeche.copy(alpha = 0.5f)
-    val effektiverInhalt = if (enabled) inhaltFarbe else inhaltFarbe.copy(alpha = 0.38f)
+    val effektiveFlaeche = when {
+        flaeche == Color.Transparent -> Color.Transparent
+        enabled -> flaeche
+        else -> flaeche.copy(alpha = 0.45f)
+    }
+    val effektiverInhalt = if (enabled) inhaltFarbe else inhaltFarbe.copy(alpha = 0.34f)
     Surface(
         modifier = modifier
             .size(48.dp)
@@ -246,6 +250,8 @@ fun TonalAktionsPille(
     flaeche: Color = MaterialTheme.colorScheme.primaryContainer,
     inhaltFarbe: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     beschreibung: String? = null,
+    innenHorizontal: Dp = 14.dp,
+    iconAbstand: Dp = 6.dp,
 ) {
     Surface(
         modifier = modifier
@@ -258,12 +264,12 @@ fun TonalAktionsPille(
         contentColor = inhaltFarbe,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = innenHorizontal, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(iconAbstand, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
             }
             Text(text, style = MaterialTheme.typography.labelLarge, softWrap = false, maxLines = 1)
         }
