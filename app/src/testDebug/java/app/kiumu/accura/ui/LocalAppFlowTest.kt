@@ -3,6 +3,7 @@ package app.kiumu.accura.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -147,8 +148,10 @@ class LocalAppFlowTest {
     fun `Staende aktualisieren durchlaeuft aktiven Bestand und speichert atomar`() {
         start()
         loadSampleViaSettings()
-        waitForText("Stände aktualisieren")
-        rule.onNode(hasClickAction() and hasText("Stände aktualisieren")).performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasContentDescription("Stände aktualisieren")).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNode(hasClickAction() and hasContentDescription("Stände aktualisieren")).performClick()
         waitForText("Alltagskonto")
         // 3 Konten + 5 Pockets mit „Stimmt noch (Unverändert)“, dann 3 Kredite ueberspringen
         repeat(8) {
@@ -200,15 +203,21 @@ class LocalAppFlowTest {
 
         rule.onNode(hasClickAction() and hasText("Ausgaben")).performClick()
         waitForText("Tägliche Ausgaben")
-        waitForText("Entwürfe prüfen (2)")
+        waitForText("2 neue Revolut-Funde")
         waitForText("REWE Markt")
+
+        // Kategorie-Bottom-Sheet ueber den kompakten Dropdown-Chip pruefen und schliessen
+        rule.onNode(hasClickAction() and hasText("Sonstiges")).performScrollTo().performClick()
+        waitForText("Kategorie wählen")
+        waitForText("Für diesen Händler merken")
+        rule.onNode(hasClickAction() and hasText("Freizeit")).performScrollTo().performClick()
 
         // Ersten Entwurf (REWE Markt) bestaetigen
         rule.onAllNodes(hasClickAction() and hasText("Bestätigen"))[0].performScrollTo().performClick()
-        waitForText("Entwürfe prüfen (1)")
+        waitForText("1 neuer Revolut-Fund")
 
         // Manuelle Buchung erfassen
-        rule.onNode(hasClickAction() and hasText("Buchung erfassen")).performScrollTo().performClick()
+        rule.onNode(hasClickAction() and hasContentDescription("Buchung erfassen")).performScrollTo().performClick()
         waitForText("Neue Buchung")
         rule.onNode(hasSetTextAction() and hasText("Betrag")).performTextReplacement("4,80")
         rule.onNode(hasSetTextAction() and hasText("Händler / Empfänger")).performTextReplacement("Hofladen")
@@ -228,7 +237,7 @@ class LocalAppFlowTest {
 
         rule.onNodeWithContentDescription("Zurück").performClick()
         rule.onNode(hasClickAction() and hasText("Ausgaben")).performClick()
-        waitForText("Entwürfe prüfen (4)")
+        waitForText("4 neue Revolut-Funde")
         waitForText("REWE")
         waitForText("Cinema")
     }

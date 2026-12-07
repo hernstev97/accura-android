@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -40,6 +41,8 @@ fun ListenZeile(
     onClickLabel: String? = null,
     innen: PaddingValues = PaddingValues(vertical = 4.dp),
     betragStil: TextStyle = MaterialTheme.typography.bodyLarge,
+    betragFarbe: Color = Color.Unspecified,
+    mitVorzeichen: Boolean = false,
 ) {
     val stacked = LocalDensity.current.fontScale >= 1.5f
     val clickModifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else Modifier
@@ -50,19 +53,19 @@ fun ListenZeile(
     ) {
         leading?.invoke()
         if (stacked) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
                 supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                amountCents?.let { Betrag(it, style = betragStil, autoShrink = true) }
+                amountCents?.let { Betrag(it, style = betragStil, color = betragFarbe, autoShrink = true, mitVorzeichen = mitVorzeichen) }
                 trailing?.invoke()
             }
         } else {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
                 supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 trailing?.invoke()
             }
-            amountCents?.let { Betrag(it, style = betragStil) }
+            amountCents?.let { Betrag(it, style = betragStil, color = betragFarbe, mitVorzeichen = mitVorzeichen) }
         }
         if (onClick != null) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

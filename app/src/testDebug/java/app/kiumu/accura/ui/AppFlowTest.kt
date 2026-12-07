@@ -169,7 +169,7 @@ class AppFlowTest {
     fun `Stände aktualisieren zeigt im Prototyp einen Hinweis statt nichts`() {
         start()
         signIn()
-        rule.onNode(hasClickAction() and hasText("Stände aktualisieren")).performClick()
+        rule.onNode(hasClickAction() and hasContentDescription("Stände aktualisieren")).performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("Eintragen kommt mit der Ersterfassung.")).fetchSemanticsNodes().isNotEmpty() }
     }
 

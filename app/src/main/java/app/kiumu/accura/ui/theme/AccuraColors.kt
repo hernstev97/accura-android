@@ -28,18 +28,17 @@ data class AccuraColors(
 )
 
 val LightAccuraColors = AccuraColors(
-    free = RoleColors(Color(0xFFC6EDCF), Color(0xFF00210C), Color(0xFF1B6B35)),
-    reserve = RoleColors(Color(0xFFDCE1FF), Color(0xFF071A4D), Color(0xFF3F55A5)),
-    attention = RoleColors(Color(0xFFFFE3B3), Color(0xFF2A1800), Color(0xFF8A5100)),
-    // Fläche eine Stufe tiefer als im Klick-Dummy (#E1E3EC), damit die Hauptkarte sich von gedämpften Kacheln abhebt.
-    debt = RoleColors(Color(0xFFD8DCEA), Color(0xFF1A1D2A), Color(0xFF565C70)),
+    free = RoleColors(Color(0xFFD9F0DF), Color(0xFF0F351C), Color(0xFF1E6B3D)),
+    reserve = RoleColors(Color(0xFFE3E7FA), Color(0xFF1B2354), Color(0xFF4858A8)),
+    attention = RoleColors(Color(0xFFFFEDCF), Color(0xFF3B2200), Color(0xFF8F5200)),
+    debt = RoleColors(Color(0xFFE4E7F0), Color(0xFF1D2230), Color(0xFF525D75)),
 )
 
 val DarkAccuraColors = AccuraColors(
-    free = RoleColors(Color(0xFF0B3A1C), Color(0xFFC6EDCF), Color(0xFF8AD5A0)),
-    reserve = RoleColors(Color(0xFF25397F), Color(0xFFDCE1FF), Color(0xFFB4C3FF)),
-    attention = RoleColors(Color(0xFF4E3200), Color(0xFFFFE3B3), Color(0xFFFFB95B)),
-    debt = RoleColors(Color(0xFF2C3040), Color(0xFFE1E3EC), Color(0xFFB9BED3)),
+    free = RoleColors(Color(0xFF163022), Color(0xFFCEEFD8), Color(0xFF7ED19C)),
+    reserve = RoleColors(Color(0xFF202845), Color(0xFFDFE4FF), Color(0xFFABB9FF)),
+    attention = RoleColors(Color(0xFF3A2A12), Color(0xFFFFE6BE), Color(0xFFF4B860)),
+    debt = RoleColors(Color(0xFF232936), Color(0xFFE2E6F1), Color(0xFFADB7CC)),
 )
 
 /** Deckkraft des Akzents in der Füllung einer Anteil-Pille. */

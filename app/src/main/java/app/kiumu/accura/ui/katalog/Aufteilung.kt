@@ -5,14 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,25 +30,26 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.kiumu.accura.ui.theme.Raster
 import app.kiumu.accura.ui.theme.fuellung
 
 /** Ein Bogen des Rings: Gewicht (zum Beispiel Cent) und Farbe. Teile ohne positives Gewicht bekommen keinen Bogen. */
 data class RingTeil(val gewicht: Long, val farbe: Color)
 
 /** Lücke zwischen zwei Bögen in Grad. */
-private const val LueckeGrad = 4f
+private const val LueckeGrad = 5f
 
 /**
- * Ring nach Google Health: Bögen mit runden Enden und kleinen Lücken auf einer gedämpften Spur, in der
- * Mitte eine kurze Antwort. Die Bögen sind reine Darstellung (Anteile der positiven Gewichte, nichts
- * wird gerundet oder gerechnet, was danach als Zahl erscheint). Die Zahlen stehen daneben als Text,
- * zum Beispiel in [AnteilPille]; für TalkBack ist der Ring ein Eintrag mit [beschreibung].
+ * Ring nach Google Health: Bögen mit runden Enden und harmonischen Lücken auf einer weichen Spur,
+ * in der Mitte eine klare Leit-Zahl. Die Bögen sind reine Darstellung; die genauen Werte stehen
+ * darunter in [RingLegendeRaster] oder daneben als Text. Für TalkBack ist der Ring ein Eintrag mit [beschreibung].
  */
 @Composable
 fun Ring(
@@ -50,9 +57,10 @@ fun Ring(
     beschreibung: String,
     modifier: Modifier = Modifier,
     staerke: Dp = 18.dp,
+    spurFarbe: Color? = null,
     mitte: @Composable ColumnScope.() -> Unit,
 ) {
-    val spur = MaterialTheme.colorScheme.surfaceContainerHighest
+    val spur = spurFarbe ?: MaterialTheme.colorScheme.surfaceContainerHighest
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -74,10 +82,15 @@ fun Ring(
                         var start = -90f
                         positiv.forEach { teil ->
                             val bogen = teil.gewicht / summe * 360f
-                            val sweep = (bogen - LueckeGrad - 2f * kappe).coerceAtLeast(0.1f)
+                            val sweep = (bogen - LueckeGrad - 2f * kappe).coerceAtLeast(0.5f)
+                            val offset = if (bogen > LueckeGrad + 2f * kappe) {
+                                LueckeGrad / 2f + kappe
+                            } else {
+                                bogen / 2f
+                            }
                             drawArc(
                                 color = teil.farbe,
-                                startAngle = start + LueckeGrad / 2f + kappe,
+                                startAngle = start + offset,
                                 sweepAngle = sweep,
                                 useCenter = false,
                                 topLeft = topLeft,
@@ -92,7 +105,7 @@ fun Ring(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.padding(staerke + 10.dp),
+            modifier = Modifier.padding(staerke + 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             content = mitte,
@@ -100,10 +113,103 @@ fun Ring(
     }
 }
 
+/** Eintrag einer sauberen 2×2-Legende unter einem [Ring]. */
+data class RingLegendeEintrag(
+    val name: String,
+    val anteil: String?,
+    val cents: Long,
+    val tone: Tone,
+)
+
 /**
- * Anteil-Pille neben dem Ring: Name, Anteil in Prozent (vom Backend, die App rundet nicht) und Betrag.
- * Die Füllung im Farbton des Bogens zeigt den Anteil; über 100 % ist die Pille voll, negative Anteile
- * haben keine Füllung. Die Zahl steht immer als Text daneben. Für TalkBack ist die Pille ein Eintrag.
+ * Symmetrische 2×2-Legende unter dem Google-Health-Ring (bei großer Schrift 1 Spalte):
+ * ruhige tonale Sub-Flächen ohne Text über halben Balken, einheitliche Höhe und Grundlinien.
+ */
+@Composable
+fun RingLegendeRaster(
+    eintraege: List<RingLegendeEintrag>,
+    modifier: Modifier = Modifier,
+) {
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val spalten = if (stacked) 1 else 2
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Raster.Eng)) {
+        eintraege.chunked(spalten).forEach { reihe ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+            ) {
+                reihe.forEach { eintrag ->
+                    RingLegendeKachel(
+                        eintrag = eintrag,
+                        stacked = stacked,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+                repeat(spalten - reihe.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RingLegendeKachel(
+    eintrag: RingLegendeEintrag,
+    stacked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val rolle = eintrag.tone.colors()
+    val achtung = eintrag.tone == Tone.Attention
+    val flaeche = if (achtung) rolle.container else MaterialTheme.colorScheme.surfaceContainerHigh
+    val hauptText = if (achtung) rolle.onContainer else MaterialTheme.colorScheme.onSurface
+    val nebenText = if (achtung) rolle.onContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) { },
+        shape = RoundedCornerShape(16.dp),
+        color = flaeche,
+        contentColor = hauptText,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(rolle.accent))
+                Text(
+                    text = eintrag.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = nebenText,
+                    maxLines = if (stacked) Int.MAX_VALUE else 1,
+                    modifier = Modifier.weight(1f),
+                )
+                eintrag.anteil?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = hauptText,
+                        softWrap = false,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Betrag(
+                cents = eintrag.cents,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = hauptText,
+                autoShrink = true,
+            )
+        }
+    }
+}
+
+/**
+ * Anteil-Pille (Bausteinkatalog): Name, Anteil in Prozent und Betrag.
+ * Die Füllung im Farbton des Bogens zeigt den Anteil. Die Zahl steht immer als Text daneben.
  */
 @Composable
 fun AnteilPille(
@@ -115,7 +221,6 @@ fun AnteilPille(
     modifier: Modifier = Modifier,
 ) {
     val rolle = tone.colors()
-    // „Achtung“ (zum Beispiel „frei“ im Minus) zeigt die ganze Pille in der Fläche der Rolle, nicht nur die Füllung.
     val achtung = tone == Tone.Attention
     val spur = if (achtung) rolle.container else MaterialTheme.colorScheme.surfaceContainerHigh
     val fuellFarbe = rolle.fuellung(spur)
@@ -139,7 +244,7 @@ fun AnteilPille(
         Column(modifier = Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(name, style = MaterialTheme.typography.labelLarge, color = text, modifier = Modifier.weight(1f))
-                anteil?.let { Text(it, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = text) }
+                anteil?.let { Text(it, style = MaterialTheme.typography.labelLarge.tabular(), color = text) }
             }
             Betrag(cents, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = text, autoShrink = true)
         }

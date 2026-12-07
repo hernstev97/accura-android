@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -26,9 +29,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.kiumu.accura.ui.format.achsenGrenze
 import app.kiumu.accura.ui.format.formatAchse
@@ -246,5 +252,161 @@ fun BalkenZeile(
             )
         }
         zusatz?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/** Ein Balken im [SaeulenDiagramm]: kurze Achsenbeschriftung, Betrag in Cent und Hervorhebung. */
+data class SaeulenPunkt(
+    val label: String,
+    val cents: Long,
+    val hervorgehoben: Boolean = false,
+)
+
+/**
+ * Google-Health-Säulendiagramm mit abgerundeten Balken, hervorgehobenem Abschnitt, dezenter
+ * Basislinie und oberer Referenzlinie. Für TalkBack ist das gesamte Diagramm ein Eintrag mit [beschreibung].
+ */
+@Composable
+fun SaeulenDiagramm(
+    punkte: List<SaeulenPunkt>,
+    beschreibung: String,
+    modifier: Modifier = Modifier,
+    hoehe: Dp = 112.dp,
+    akzentFarbe: Color = MaterialTheme.colorScheme.primary,
+) {
+    if (punkte.isEmpty()) return
+    val maxWert = achsenGrenze(punkte.maxOf { it.cents.coerceAtLeast(0L) }).coerceAtLeast(100L)
+    val gedimmt = akzentFarbe.copy(alpha = 0.34f)
+    val leerSpur = MaterialTheme.colorScheme.surfaceContainerHighest
+    val basisLinie = MaterialTheme.colorScheme.outlineVariant
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val sehrGross = LocalDensity.current.fontScale >= 1.5f
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = beschreibung },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatAchse(maxWert),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = onSurfaceVariant,
+                softWrap = false,
+                maxLines = 1,
+            )
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(hoehe),
+        ) {
+            val topPad = 4.dp.toPx()
+            val bottomY = size.height - 2.dp.toPx()
+            val plotHeight = (bottomY - topPad).coerceAtLeast(1f)
+            val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+            drawLine(
+                color = basisLinie.copy(alpha = 0.55f),
+                start = Offset(0f, topPad),
+                end = Offset(size.width, topPad),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = dash,
+            )
+            drawLine(
+                color = basisLinie.copy(alpha = 0.7f),
+                start = Offset(0f, bottomY),
+                end = Offset(size.width, bottomY),
+                strokeWidth = 1.dp.toPx(),
+            )
+            val slotWidth = size.width / punkte.size
+            val barWidth = (slotWidth * 0.52f).coerceIn(6.dp.toPx(), 20.dp.toPx())
+            val minZeroHeight = 4.dp.toPx()
+            val minActiveHeight = 8.dp.toPx()
+            punkte.forEachIndexed { index, punkt ->
+                val cx = index * slotWidth + slotWidth / 2f
+                val left = cx - barWidth / 2f
+                val wert = punkt.cents.coerceAtLeast(0L)
+                val barHeight = if (wert == 0L) {
+                    minZeroHeight
+                } else {
+                    ((wert.toFloat() / maxWert.toFloat()) * plotHeight).coerceIn(minActiveHeight, plotHeight)
+                }
+                val top = bottomY - barHeight
+                val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+                val farbe = when {
+                    wert == 0L -> leerSpur
+                    punkt.hervorgehoben -> akzentFarbe
+                    else -> gedimmt
+                }
+                drawRoundRect(
+                    color = farbe,
+                    topLeft = Offset(left, top),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = radius,
+                )
+            }
+        }
+        if (sehrGross && punkte.size > 5) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(punkte.first().label, style = MaterialTheme.typography.labelSmall.tabular(), color = onSurfaceVariant)
+                Text(punkte.last().label, style = MaterialTheme.typography.labelSmall.tabular(), color = onSurfaceVariant)
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                punkte.forEach { punkt ->
+                    Text(
+                        text = punkt.label,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        fontWeight = if (punkt.hervorgehoben) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (punkt.hervorgehoben) onSurface else onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        softWrap = false,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Ein Segment in einer mehrfarbigen [SegmentLeiste]. */
+data class SegmentTeil(val cents: Long, val farbe: Color)
+
+/**
+ * Mehrfarbige abgerundete Kategorie-Segment-Leiste mit feinen Lücken.
+ * Reine Visualisierung — die genauen Werte stehen direkt darunter.
+ */
+@Composable
+fun SegmentLeiste(
+    teile: List<SegmentTeil>,
+    modifier: Modifier = Modifier,
+    hoehe: Dp = 10.dp,
+) {
+    val positiv = teile.filter { it.cents > 0L }
+    if (positiv.isEmpty()) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(hoehe)
+            .clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        val radius = RoundedCornerShape(hoehe / 2)
+        positiv.forEach { teil ->
+            Box(
+                modifier = Modifier
+                    .weight(teil.cents.toFloat())
+                    .fillMaxHeight()
+                    .clip(radius)
+                    .background(teil.farbe),
+            )
+        }
     }
 }

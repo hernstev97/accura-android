@@ -1,16 +1,28 @@
 package app.kiumu.accura.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -25,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.ViewState
@@ -32,61 +46,61 @@ import app.kiumu.accura.data.model.AccountKind
 import app.kiumu.accura.data.model.IncomePart
 import app.kiumu.accura.data.model.IncomePartKey
 import app.kiumu.accura.data.model.IncomeSplit
-import app.kiumu.accura.data.model.Metric
+import app.kiumu.accura.data.model.MetricStatus
 import app.kiumu.accura.data.model.NextRelief
 import app.kiumu.accura.data.model.OverviewModel
 import app.kiumu.accura.data.model.SalaryStatus
 import app.kiumu.accura.data.model.Stand
 import app.kiumu.accura.ui.format.formatCents
 import app.kiumu.accura.ui.format.formatDay
-import app.kiumu.accura.ui.format.formatMetricNumber
 import app.kiumu.accura.ui.format.formatMonth
+import app.kiumu.accura.ui.format.formatMonthShort
 import app.kiumu.accura.ui.format.formatPercent
 import app.kiumu.accura.ui.katalog.Abschnitt
 import app.kiumu.accura.ui.katalog.Ansicht
-import app.kiumu.accura.ui.katalog.AnteilPille
 import app.kiumu.accura.ui.katalog.BankIcon
-import app.kiumu.accura.ui.katalog.Betrag
-import app.kiumu.accura.ui.katalog.BetragGross
 import app.kiumu.accura.ui.katalog.CashIcon
 import app.kiumu.accura.ui.katalog.ClockIcon
 import app.kiumu.accura.ui.katalog.DatenalterChip
 import app.kiumu.accura.ui.katalog.GruppenZeileInnen
-import app.kiumu.accura.ui.katalog.HinweisKarte
+import app.kiumu.accura.ui.katalog.HeroBetrag
 import app.kiumu.accura.ui.katalog.IconScheibe
 import app.kiumu.accura.ui.katalog.Kachel
 import app.kiumu.accura.ui.katalog.KachelRaster
 import app.kiumu.accura.ui.katalog.KennzahlBlatt
-import app.kiumu.accura.ui.katalog.Kopfzeile
 import app.kiumu.accura.ui.katalog.Leerzustand
 import app.kiumu.accura.ui.katalog.LightbulbIcon
 import app.kiumu.accura.ui.katalog.ListenZeile
 import app.kiumu.accura.ui.katalog.Listengruppe
-import app.kiumu.accura.ui.katalog.Marke
-import app.kiumu.accura.ui.katalog.PillenKnopf
+import app.kiumu.accura.ui.katalog.PocketIcon
 import app.kiumu.accura.ui.katalog.RateLaeuftAusZeichen
 import app.kiumu.accura.ui.katalog.ReceiptIcon
 import app.kiumu.accura.ui.katalog.Ring
+import app.kiumu.accura.ui.katalog.RingLegendeEintrag
+import app.kiumu.accura.ui.katalog.RingLegendeRaster
 import app.kiumu.accura.ui.katalog.RingTeil
-import app.kiumu.accura.ui.katalog.RollenPunkt
+import app.kiumu.accura.ui.katalog.SettingsIcon
 import app.kiumu.accura.ui.katalog.StackedFontScale
+import app.kiumu.accura.ui.katalog.TonalIconKnopf
 import app.kiumu.accura.ui.katalog.Tone
+import app.kiumu.accura.ui.katalog.TuneIcon
 import app.kiumu.accura.ui.katalog.ViewStateHost
 import app.kiumu.accura.ui.katalog.WalletIcon
 import app.kiumu.accura.ui.katalog.WertKachel
 import app.kiumu.accura.ui.katalog.colors
+import app.kiumu.accura.ui.katalog.kachelText
 import app.kiumu.accura.ui.katalog.kachelZusatz
+import app.kiumu.accura.ui.katalog.tabular
 import app.kiumu.accura.ui.theme.AccuraTheme
 import app.kiumu.accura.ui.theme.Raster
 import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Übersicht nach dem Aufbau der alten Web-App, ausgeführt nach Google Health (Prototyp Runde 2):
- * Begrüßung mit Monat, Einkommens-Ring mit Anteil-Pillen, Hauptaktion als Pillen-Knopf, wichtigste
- * Werte als Kacheln, nächster Spielraum, Konten als Liste, Pockets als Kacheln. Datenalter und
- * „So gerechnet“ liegen ruhig darunter: ein Chip für den ältesten Stand, die Einzelheiten im Blatt
- * jeder Kachel. Expressive-Höhepunkt: der Stern „Eine Rate läuft aus“ in der Karte „Nächster Spielraum“.
+ * Übersicht im Google-Health- / Material-3-Expressive-System:
+ * ruhige Kopfzeile mit runden Tonal-Icon-Buttons, großzügige Einkommens-Hero-Karte mit zentriertem
+ * Multi-Segment-Ring über einer 2×2-Legende, Fokus-Karte „Bis zum nächsten Gehalt“ ohne Doppelung,
+ * symmetrisches Bento-Raster sowie Konten und Pockets als M3 Expressive Grouped Lists.
  */
 @Composable
 fun OverviewScreen(
@@ -102,6 +116,8 @@ fun OverviewScreen(
     onOpenSpending: (() -> Unit)? = null,
     onEditAccount: ((String) -> Unit)? = null,
     onEditPocket: ((String) -> Unit)? = null,
+    onOpenManage: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     ViewStateHost(
         state = state,
@@ -127,6 +143,8 @@ fun OverviewScreen(
             onOpenSpending = onOpenSpending,
             onEditAccount = onEditAccount,
             onEditPocket = onEditPocket,
+            onOpenManage = onOpenManage,
+            onOpenSettings = onOpenSettings,
         )
     }
 }
@@ -143,371 +161,687 @@ private fun Uebersicht(
     onOpenSpending: (() -> Unit)?,
     onEditAccount: ((String) -> Unit)?,
     onEditPocket: ((String) -> Unit)?,
+    onOpenManage: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
 ) {
     val today = model.today
     Ansicht(banner) {
-        Kopfzeile(
-            titel = stringResource(R.string.overview_greeting),
-            untertitel = stringResource(R.string.overview_month, formatMonth(YearMonth.from(today))),
+        OverviewKopfzeile(
+            model = model,
+            onStaendeAktualisieren = onStaendeAktualisieren,
+            onOpenManage = onOpenManage,
+            onOpenSettings = onOpenSettings,
         )
-        model.incomeSplit?.let { EinkommensAufteilung(it) }
-        PillenKnopf(
-            text = stringResource(R.string.action_update_stands),
-            onClick = onStaendeAktualisieren,
-            icon = Icons.Default.Refresh,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        model.dataAge.oldestDay?.let { day ->
-            DatenalterChip(day, model.dataAge.oldestAgeDays ?: 0, stale = model.dataAge.staleCount > 0, today = today, oldest = true)
-        }
-        AlteStaendeHinweis(model)
-        if (openHintsCount > 0 && onOpenHints != null) {
-            Listengruppe {
-                zeile {
-                    ListenZeile(
-                        title = stringResource(R.string.hints_overview_teaser_title),
-                        supporting = pluralStringResource(R.plurals.hints_open_count, openHintsCount, openHintsCount),
-                        leading = { IconScheibe(LightbulbIcon, Tone.Free) },
-                        onClick = onOpenHints,
-                        onClickLabel = stringResource(R.string.hints_overview_teaser_action),
-                        innen = GruppenZeileInnen,
-                    )
-                }
-            }
-        }
-        if ((pendingDraftsCount > 0 || monthSpentCents > 0L) && onOpenSpending != null) {
-            val parts = buildList {
-                if (pendingDraftsCount > 0) {
-                    add(pluralStringResource(R.plurals.drafts_open_count, pendingDraftsCount, pendingDraftsCount))
-                }
-                if (monthSpentCents > 0L) {
-                    add(
-                        stringResource(
-                            R.string.spending_overview_teaser_spent,
-                            formatCents(monthSpentCents),
-                            formatMonth(YearMonth.from(today)),
-                        ),
-                    )
-                }
-            }
-            Listengruppe {
-                zeile {
-                    ListenZeile(
-                        title = stringResource(R.string.spending_overview_teaser_title),
-                        supporting = parts.joinToString(" · "),
-                        leading = {
-                            IconScheibe(
-                                ReceiptIcon,
-                                if (pendingDraftsCount > 0) Tone.Reserve else Tone.Neutral,
-                            )
-                        },
-                        onClick = onOpenSpending,
-                        onClickLabel = stringResource(R.string.spending_overview_teaser_action),
-                        innen = GruppenZeileInnen,
-                    )
-                }
-            }
-        }
 
-        Abschnitt(stringResource(R.string.section_glance))
-        WichtigsteWerte(model)
-        val weeklyMetric = model.weeklyAllowance
-        val daysUntilSalary = model.daysUntilSalary
-        if (weeklyMetric != null && model.salaryStatus == SalaryStatus.SET && daysUntilSalary != null && daysUntilSalary > 0 && weeklyMetric.value != null) {
-            WochenUndTagesrahmenKarte(
-                weeklyAllowance = weeklyMetric,
-                dailyAllowance = model.dailyAllowance,
-                availableUntilSalaryCents = model.availableUntilSalary.value ?: 0L,
-                daysUntilSalary = daysUntilSalary,
-                today = today,
+        if (model.dataAge.staleCount > 0) {
+            AlteStaendeBanner(
+                staleCount = model.dataAge.staleCount,
+                onStaendeAktualisieren = onStaendeAktualisieren,
             )
         }
+
+        model.incomeSplit?.let { EinkommensHeroKarte(it) }
+
+        AktivitaetsGruppe(
+            today = today,
+            openHintsCount = openHintsCount,
+            onOpenHints = onOpenHints,
+            pendingDraftsCount = pendingDraftsCount,
+            monthSpentCents = monthSpentCents,
+            onOpenSpending = onOpenSpending,
+        )
+
+        Abschnitt(stringResource(R.string.section_glance))
+        BisGehaltFokusKarte(model)
+        WichtigsteWerteBento(model)
         model.nextRelief?.let { NaechsterSpielraumKarte(it) }
 
-        Konten(model, onEditAccount)
+        Konten(model, onEditAccount, onOpenManage)
         Pockets(model, onEditPocket)
     }
 }
 
-/** „Gehaltstag eintragen“ statt einer Zahl, solange der Gehaltstag fehlt. */
-@Composable
-fun salaryMissingHint(status: SalaryStatus): String? = when (status) {
-    SalaryStatus.SET -> null
-    SalaryStatus.MISSING -> stringResource(R.string.salary_missing_value)
-}
-
-/** Ruhiger Hinweis, wenn Stände alt sind. Nennt die Zahl, nie einen Vorwurf. */
-@Composable
-private fun AlteStaendeHinweis(model: OverviewModel) {
-    if (model.dataAge.staleCount > 0) {
-        HinweisKarte(
-            title = stringResource(R.string.overview_stale_title),
-            text = pluralStringResource(R.plurals.overview_stale_text, model.dataAge.staleCount, model.dataAge.staleCount),
-            icon = ClockIcon,
-        )
-    }
-}
-
 /**
- * Einkommens-Ring links, Anteil-Pillen rechts (bei großer Schrift untereinander). Eine Pille je Anteil,
- * den das Backend liefert, mit dessen ganzen Prozent; die App summiert und rundet nichts. In der Mitte
- * steht der Anteil „frei“.
+ * Ruhige Kopfzeile: Begrüßung, Monat und dezente Frische-Meta-Zeile links; runde Tonal-Icon-Buttons
+ * rechts. Bei großer Schrift wandern Untertitel und Meta-Zeile unter die Kopfzeile.
  */
 @Composable
-private fun EinkommensAufteilung(split: IncomeSplit) {
-    val frei = split.parts.firstOrNull { it.key == IncomePartKey.FREE }
-    val ueberplant = (frei?.cents ?: 0L) < 0L
-    val anteile = split.parts.map { part -> part.anzeige() }
-    val ring: @Composable (Modifier) -> Unit = { mod ->
-        Ring(
-            teile = split.parts.map { RingTeil(it.cents, it.tone().colors().accent) },
-            beschreibung = stringResource(
-                R.string.overview_ring_description,
-                formatCents(split.incomeCents),
-                anteile.joinToString(", ") { "${it.name} ${it.prozent ?: formatCents(it.part.cents)}" },
-            ),
-            modifier = mod,
-        ) {
-            val mitteFarbe = if (ueberplant) AccuraTheme.colors.attention.accent else MaterialTheme.colorScheme.onSurface
-            frei?.sharePercent?.let {
-                BetragGross(
-                    formatPercent(it.coerceAtLeast(-999)),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = mitteFarbe,
-                )
-            }
-            Text(
-                stringResource(if (ueberplant) R.string.ring_center_overdrawn else R.string.ring_center_free),
-                style = MaterialTheme.typography.labelLarge,
-                color = mitteFarbe,
-            )
-        }
-    }
-    val pillen: @Composable (Modifier) -> Unit = { mod ->
-        Column(modifier = mod, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            anteile.forEach { a ->
-                AnteilPille(
-                    name = a.name,
-                    anteil = a.prozent,
-                    cents = a.part.cents,
-                    tone = a.tone,
-                    fuellung = ((a.part.sharePercent ?: 0) / 100f).coerceIn(0f, 1f),
-                )
-            }
-        }
-    }
-    if (LocalDensity.current.fontScale >= StackedFontScale) {
-        Column(verticalArrangement = Arrangement.spacedBy(Raster.Luecke), horizontalAlignment = Alignment.CenterHorizontally) {
-            ring(Modifier.width(200.dp))
-            pillen(Modifier.fillMaxWidth())
+private fun OverviewKopfzeile(
+    model: OverviewModel,
+    onStaendeAktualisieren: () -> Unit,
+    onOpenManage: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
+) {
+    val today = model.today
+    val hasStale = model.dataAge.staleCount > 0
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val oldestDay = model.dataAge.oldestDay
+    val freshMeta = if (!hasStale && oldestDay != null) {
+        if ((model.dataAge.oldestAgeDays ?: 0) == 0) {
+            stringResource(R.string.overview_stands_fresh_today)
+        } else {
+            stringResource(R.string.overview_stands_fresh_from, formatDay(oldestDay, today))
         }
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(Raster.Luecke), verticalAlignment = Alignment.CenterVertically) {
-            ring(Modifier.weight(0.5f))
-            pillen(Modifier.weight(0.5f))
+        null
+    }
+
+    val aktionen: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TonalIconKnopf(
+                icon = Icons.Default.Refresh,
+                beschreibung = stringResource(R.string.action_update_stands),
+                onClick = onStaendeAktualisieren,
+                flaeche = if (hasStale) AccuraTheme.colors.attention.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                inhaltFarbe = if (hasStale) AccuraTheme.colors.attention.onContainer else MaterialTheme.colorScheme.onSurface,
+                indikatorFarbe = if (hasStale) AccuraTheme.colors.attention.accent else AccuraTheme.colors.free.accent,
+            )
+            when {
+                onOpenManage != null -> TonalIconKnopf(
+                    icon = TuneIcon,
+                    beschreibung = stringResource(R.string.menu_manage),
+                    onClick = onOpenManage,
+                )
+                onOpenSettings != null -> TonalIconKnopf(
+                    icon = SettingsIcon,
+                    beschreibung = stringResource(R.string.menu_settings),
+                    onClick = onOpenSettings,
+                )
+            }
         }
     }
-    Text(
-        stringResource(R.string.overview_income_note, formatCents(split.incomeCents)),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
 
-private class AnteilAnzeige(val part: IncomePart, val name: String, val prozent: String?, val tone: Tone)
-
-@Composable
-private fun IncomePart.anzeige(): AnteilAnzeige {
-    // Mehr verplant als Einkommen: „frei“ ist negativ und steht in der Rolle „Achtung“, nie in Rot.
-    val tone = if (key == IncomePartKey.FREE && cents < 0) Tone.Attention else tone()
-    return AnteilAnzeige(this, stringResource(key.labelRes()), sharePercent?.let(::formatPercent), tone)
-}
-
-/**
- * Die wichtigsten Werte als Kacheln, nach Google Health. „Jetzt verfügbar“ ist der Fokus (kräftig).
- * Ohne Gehaltstag steht bei „Bis Gehalt“ „Gehaltstag eintragen“.
- */
-@Composable
-private fun WichtigsteWerte(model: OverviewModel) {
-    val today = model.today
-    val bisGehalt = model.availableUntilSalary
-    val bisGehaltTone = if ((bisGehalt.value ?: 0L) < 0L) Tone.Attention else Tone.Free
-    KachelRaster(
-        listOf(
-            { mod ->
-                WertKachel(
-                    stringResource(R.string.tile_available_now),
-                    model.accountsTotal,
-                    today,
-                    mod,
-                    tone = Tone.Neutral,
-                    betont = true,
-                    supporting = stringResource(R.string.tile_available_now_text),
-                )
-            },
-            { mod ->
-                WertKachel(
-                    stringResource(R.string.tile_until_salary),
-                    bisGehalt,
-                    today,
-                    mod,
-                    tone = bisGehaltTone,
-                    supporting = formatMetricNumber(model.dailyAllowance)?.let { stringResource(R.string.tile_until_salary_text, it) },
-                    missingHint = salaryMissingHint(model.salaryStatus),
-                )
-            },
-            { mod ->
-                WertKachel(
-                    stringResource(R.string.tile_reserves),
-                    model.pocketsTotal,
-                    today,
-                    mod,
-                    tone = Tone.Reserve,
-                    supporting = stringResource(R.string.tile_reserves_text),
-                )
-            },
-            { mod ->
-                WertKachel(
-                    stringResource(R.string.metric_buffer),
-                    model.bufferMonths,
-                    today,
-                    mod,
-                    tone = Tone.Reserve,
-                    supporting = stringResource(R.string.tile_buffer_text),
-                )
-            },
-        ),
-    )
-}
-
-/**
- * Ruhige Karte für Wochen- und Tagesrahmen bis zum nächsten Gehalt (ACC-23),
- * explizit als „Berechnet“ gekennzeichnet. Tipp öffnet den Rechenweg.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WochenUndTagesrahmenKarte(
-    weeklyAllowance: Metric,
-    dailyAllowance: Metric,
-    availableUntilSalaryCents: Long,
-    daysUntilSalary: Int,
-    today: LocalDate,
-) {
-    var sheetOpen by rememberSaveable(weeklyAllowance.key) { mutableStateOf(false) }
-    val isNegative = availableUntilSalaryCents < 0L
-    val isPartialWeek = daysUntilSalary < 7
-    val tone = if (isNegative) Tone.Attention else Tone.Free
-    val zusatz = tone.kachelZusatz(betont = false)
-    val stacked = LocalDensity.current.fontScale >= StackedFontScale
-    val weeklyCents = weeklyAllowance.value ?: 0L
-    val dailyCents = if (isNegative) 0L else (dailyAllowance.value ?: 0L)
-    val daysSubtitle = pluralStringResource(R.plurals.allowance_days_remaining, daysUntilSalary, daysUntilSalary)
-    val weeklyLabel = stringResource(
-        if (isPartialWeek) R.string.allowance_partial_week_label else R.string.allowance_weekly_label,
-    )
-
-    Kachel(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { },
-        tone = tone,
-        betont = false,
-        onClick = { sheetOpen = true },
-        onClickLabel = stringResource(R.string.allowance_open_details),
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.overview_greeting),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (!stacked) {
+                    Text(
+                        text = stringResource(R.string.overview_month, formatMonth(YearMonth.from(today))),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            aktionen()
+        }
+        if (stacked) {
+            Text(
+                text = stringResource(R.string.overview_month, formatMonth(YearMonth.from(today))),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (freshMeta != null) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RollenPunkt(tone)
-                Text(stringResource(R.string.allowance_card_title), style = MaterialTheme.typography.titleSmall)
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(AccuraTheme.colors.free.accent),
+                )
+                Text(
+                    text = freshMeta,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Marke(stringResource(R.string.badge_kind_calculated))
         }
-        Text(daysSubtitle, style = MaterialTheme.typography.bodySmall, color = zusatz)
+    }
+}
 
-        if (isNegative) {
-            Text(
-                stringResource(R.string.allowance_negative_note, formatCents(-availableUntilSalaryCents)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(Raster.Eng)) {
-                Column {
-                    Text(weeklyLabel, style = MaterialTheme.typography.labelMedium, color = zusatz)
-                    Betrag(weeklyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
+/** Kompakte, freundliche Bernstein-Pille, die nur erscheint, wenn Stände wirklich veraltet sind. */
+@Composable
+private fun AlteStaendeBanner(
+    staleCount: Int,
+    onStaendeAktualisieren: () -> Unit,
+) {
+    val colors = AccuraTheme.colors.attention
+    Kachel(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { },
+        tone = Tone.Attention,
+        betont = true,
+        shape = Raster.SubKachel,
+        innen = 14.dp,
+        onClick = onStaendeAktualisieren,
+        onClickLabel = stringResource(R.string.action_update_stands),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                color = colors.accent.copy(alpha = 0.16f),
+                contentColor = colors.accent,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(ClockIcon, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                Column {
-                    Text(stringResource(R.string.allowance_daily_label), style = MaterialTheme.typography.labelMedium, color = zusatz)
-                    Betrag(dailyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
-                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.overview_stale_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    pluralStringResource(R.plurals.overview_stale_text, staleCount, staleCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onContainer.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Großzügige Google-Health-Hero-Karte (28 dp Radius): zentrierter Multi-Segment-Ring mit klarer
+ * Leit-Zahl in der Mitte über einer symmetrischen 2×2-Legende ohne Text auf Balken.
+ */
+@Composable
+private fun EinkommensHeroKarte(split: IncomeSplit) {
+    val frei = split.parts.firstOrNull { it.key == IncomePartKey.FREE }
+    val ueberplant = (frei?.cents ?: 0L) < 0L
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val anteile = split.parts.map { part -> part.anzeige() }
+    val mitteFarbe = if (ueberplant) AccuraTheme.colors.attention.accent else MaterialTheme.colorScheme.onSurface
+    val mitteUnterFarbe = if (ueberplant) AccuraTheme.colors.attention.accent else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Kachel(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        innen = Raster.Hauptkarte,
+    ) {
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.overview_hero_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.overview_hero_income, formatCents(split.incomeCents)),
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Raster.Luecke),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(weeklyLabel, style = MaterialTheme.typography.labelMedium, color = zusatz)
-                    Betrag(weeklyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.allowance_daily_label), style = MaterialTheme.typography.labelMedium, color = zusatz)
-                    Betrag(dailyCents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
+                Text(
+                    text = stringResource(R.string.overview_hero_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.overview_hero_income, formatCents(split.incomeCents)),
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Ring(
+                teile = split.parts.map { RingTeil(it.cents, it.tone().colors().accent) },
+                beschreibung = stringResource(
+                    R.string.overview_ring_description,
+                    formatCents(split.incomeCents),
+                    anteile.joinToString(", ") { "${it.name} ${it.prozent ?: formatCents(it.part.cents)}" },
+                ),
+                modifier = Modifier.width(if (stacked) 216.dp else 192.dp),
+                staerke = 18.dp,
+            ) {
+                frei?.let { f ->
+                    HeroBetrag(
+                        cents = f.cents,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = mitteFarbe,
+                        textAlign = TextAlign.Center,
+                    )
+                    val statusWort = stringResource(if (ueberplant) R.string.ring_center_overdrawn else R.string.ring_center_free)
+                    val unterText = f.sharePercent?.let {
+                        stringResource(R.string.overview_ring_center_sub, statusWort, formatPercent(it.coerceAtLeast(-999)))
+                    } ?: statusWort
+                    Text(
+                        text = unterText,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        color = mitteUnterFarbe,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
+        }
+
+        RingLegendeRaster(
+            eintraege = anteile.map { a ->
+                RingLegendeEintrag(
+                    name = a.name,
+                    anteil = a.prozent,
+                    cents = a.part.cents,
+                    tone = a.tone,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun AktivitaetsGruppe(
+    today: LocalDate,
+    openHintsCount: Int,
+    onOpenHints: (() -> Unit)?,
+    pendingDraftsCount: Int,
+    monthSpentCents: Long,
+    onOpenSpending: (() -> Unit)?,
+) {
+    val showHints = openHintsCount > 0 && onOpenHints != null
+    val showSpending = (pendingDraftsCount > 0 || monthSpentCents > 0L) && onOpenSpending != null
+    if (!showHints && !showSpending) return
+
+    Listengruppe {
+        if (showHints) {
+            zeile {
+                ListenZeile(
+                    title = stringResource(R.string.hints_overview_teaser_title),
+                    supporting = pluralStringResource(R.plurals.hints_open_count, openHintsCount, openHintsCount),
+                    leading = { IconScheibe(LightbulbIcon, Tone.Free) },
+                    onClick = onOpenHints,
+                    onClickLabel = stringResource(R.string.hints_overview_teaser_action),
+                    innen = GruppenZeileInnen,
+                )
+            }
+        }
+        if (showSpending) {
+            zeile {
+                val parts = buildList {
+                    if (pendingDraftsCount > 0) {
+                        add(pluralStringResource(R.plurals.drafts_open_count, pendingDraftsCount, pendingDraftsCount))
+                    }
+                    if (monthSpentCents > 0L) {
+                        add(
+                            stringResource(
+                                R.string.spending_overview_teaser_spent,
+                                formatCents(monthSpentCents),
+                                formatMonth(YearMonth.from(today)),
+                            ),
+                        )
+                    }
+                }
+                ListenZeile(
+                    title = stringResource(R.string.spending_overview_teaser_title),
+                    supporting = parts.joinToString(" · "),
+                    leading = {
+                        IconScheibe(
+                            ReceiptIcon,
+                            if (pendingDraftsCount > 0) Tone.Reserve else Tone.Neutral,
+                        )
+                    },
+                    onClick = onOpenSpending,
+                    onClickLabel = stringResource(R.string.spending_overview_teaser_action),
+                    innen = GruppenZeileInnen,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Fokus-Karte „Bis zum nächsten Gehalt“: vereint verfügbaren Betrag, verbleibende Tage sowie
+ * Tages- und Wochenrahmen an einem Ort — ohne doppelte Anzeige in zwei Karten.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BisGehaltFokusKarte(model: OverviewModel) {
+    val metric = model.availableUntilSalary
+    val salaryMissing = model.salaryStatus == SalaryStatus.MISSING
+    val availableCents = metric.value
+    val isNegative = (availableCents ?: 0L) < 0L
+    val tone = when {
+        salaryMissing -> Tone.Neutral
+        isNegative -> Tone.Attention
+        else -> Tone.Neutral
+    }
+    val betont = !salaryMissing
+    val textFarbe = tone.kachelText(betont)
+    val zusatz = tone.kachelZusatz(betont)
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val days = model.daysUntilSalary?.takeIf { it > 0 }
+    val dailyCents = model.dailyAllowance.value
+    val weeklyCents = model.weeklyAllowance?.value
+    val isPartialWeek = days != null && days < 7
+    var sheetOpen by rememberSaveable(metric.key) { mutableStateOf(false) }
+
+    Kachel(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { },
+        tone = tone,
+        betont = betont,
+        shape = MaterialTheme.shapes.extraLarge,
+        innen = Raster.Hauptkarte,
+        onClick = { sheetOpen = true },
+        onClickLabel = stringResource(R.string.how_calculated_open),
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.overview_until_salary_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = zusatz,
+            )
+            if (days != null && !salaryMissing) {
+                Surface(
+                    shape = CircleShape,
+                    color = textFarbe.copy(alpha = 0.12f),
+                    contentColor = textFarbe,
+                ) {
+                    Text(
+                        text = pluralStringResource(R.plurals.days_count, days, days.toString()),
+                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+
+        if (salaryMissing || availableCents == null) {
+            Text(
+                text = salaryMissingHint(model.salaryStatus) ?: stringResource(R.string.value_unavailable),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        } else {
+            HeroBetrag(
+                cents = availableCents,
+                style = MaterialTheme.typography.displaySmall,
+                color = textFarbe,
+            )
+        }
+
+        if (!salaryMissing && isNegative) {
+            Text(
+                text = stringResource(R.string.overview_until_salary_negative),
+                style = MaterialTheme.typography.bodySmall,
+                color = zusatz,
+            )
+        } else if (!salaryMissing && dailyCents != null) {
+            val dailyText = stringResource(R.string.overview_until_salary_per_day, formatCents(dailyCents))
+            val weeklyText = weeklyCents?.let { cents ->
+                stringResource(
+                    if (isPartialWeek) R.string.overview_until_salary_rest else R.string.overview_until_salary_per_week,
+                    formatCents(cents),
+                )
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = textFarbe.copy(alpha = 0.08f),
+                contentColor = textFarbe,
+            ) {
+                if (stacked || weeklyText == null) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(dailyText, style = MaterialTheme.typography.labelLarge.tabular(), fontWeight = FontWeight.SemiBold)
+                        weeklyText?.let {
+                            Text(it, style = MaterialTheme.typography.labelLarge.tabular(), color = zusatz)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = dailyText,
+                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(16.dp)
+                                .background(textFarbe.copy(alpha = 0.22f)),
+                        )
+                        Text(
+                            text = weeklyText,
+                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (metric.status == MetricStatus.STALE) {
+            DatenalterChip(metric, model.today, modifier = Modifier.padding(top = 4.dp))
         }
     }
 
     if (sheetOpen) {
         KennzahlBlatt(
-            title = stringResource(R.string.allowance_card_title),
-            metric = weeklyAllowance,
-            today = today,
+            title = stringResource(R.string.overview_until_salary_title),
+            metric = metric,
+            today = model.today,
             onDismiss = { sheetOpen = false },
-            supporting = daysSubtitle,
+            supporting = days?.let { pluralStringResource(R.plurals.allowance_days_remaining, it, it) },
+            missingHint = salaryMissingHint(model.salaryStatus),
         )
     }
 }
 
 /**
- * Nächster Spielraum: welche Rate endet, ab wann wie viel mehr frei ist. Kräftig in der Rolle „Frei“,
- * mit dem Stern als einzigem Expressive-Höhepunkt der Übersicht.
+ * Symmetrisches 2-Spalten-Bento-Raster mit gleicher Höhe und Grundlinie:
+ * Jetzt verfügbar | Rücklagen, darunter Puffer | Restschuld (bzw. Puffer vollbreit ohne Schulden).
+ */
+@Composable
+private fun WichtigsteWerteBento(model: OverviewModel) {
+    val today = model.today
+    val hasDebts = (model.debtRemaining.value ?: 0L) > 0L
+    val kacheln = buildList<@Composable (Modifier) -> Unit> {
+        add { mod ->
+            WertKachel(
+                title = stringResource(R.string.tile_available_now),
+                metric = model.accountsTotal,
+                today = today,
+                modifier = mod,
+                tone = Tone.Neutral,
+                supporting = stringResource(R.string.tile_available_now_text),
+            )
+        }
+        add { mod ->
+            WertKachel(
+                title = stringResource(R.string.tile_reserves),
+                metric = model.pocketsTotal,
+                today = today,
+                modifier = mod,
+                tone = Tone.Reserve,
+                supporting = stringResource(R.string.overview_tile_reserves_short),
+            )
+        }
+        if (hasDebts) {
+            add { mod ->
+                WertKachel(
+                    title = stringResource(R.string.metric_buffer),
+                    metric = model.bufferMonths,
+                    today = today,
+                    modifier = mod,
+                    tone = Tone.Reserve,
+                    supporting = stringResource(R.string.overview_tile_buffer_short),
+                )
+            }
+            add { mod ->
+                WertKachel(
+                    title = stringResource(R.string.overview_debt_remaining),
+                    metric = model.debtRemaining,
+                    today = today,
+                    modifier = mod,
+                    tone = Tone.Debt,
+                    supporting = stringResource(R.string.overview_tile_debt_short),
+                )
+            }
+        }
+    }
+    KachelRaster(kacheln)
+    if (!hasDebts) {
+        WertKachel(
+            title = stringResource(R.string.metric_buffer),
+            metric = model.bufferMonths,
+            today = today,
+            modifier = Modifier.fillMaxWidth(),
+            tone = Tone.Reserve,
+            supporting = stringResource(R.string.tile_buffer_text),
+        )
+    }
+}
+
+/**
+ * Nächster Spielraum: ruhige tonale Salbei-Fläche mit dem weichen Stern als einzigem Expressive-Akzent.
  */
 @Composable
 private fun NaechsterSpielraumKarte(relief: NextRelief) {
-    val zusatz = Tone.Free.kachelZusatz(betont = true)
-    Kachel(modifier = Modifier.fillMaxWidth(), tone = Tone.Free, betont = true, innen = Raster.Hauptkarte) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Raster.Luecke), verticalAlignment = Alignment.Top) {
-            RateLaeuftAusZeichen()
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.relief_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
+    val textFarbe = Tone.Free.kachelText(betont = true)
+    val zusatz = textFarbe.copy(alpha = 0.82f)
+    val lenders = relief.events.joinToString { it.lender }
+    val monthText = formatMonthShort(relief.freeFromMonth)
+
+    Kachel(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { },
+        tone = Tone.Free,
+        betont = true,
+        innen = Raster.Rand,
+    ) {
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RateLaeuftAusZeichen(groesse = 40.dp)
+                    Text(
+                        text = stringResource(R.string.relief_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                }
                 Text(
-                    stringResource(R.string.relief_card_text, relief.events.joinToString { it.lender }, formatMonth(relief.freeFromMonth)),
+                    text = stringResource(R.string.overview_relief_compact, lenders, monthText),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = zusatz,
                 )
-                Text(
-                    stringResource(R.string.timeline_relief_more, formatCents(relief.monthlyReliefCents)),
-                    style = MaterialTheme.typography.titleSmall,
+                HeroBetrag(
+                    cents = relief.monthlyReliefCents,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = textFarbe,
+                    mitVorzeichen = true,
                 )
                 relief.freeAfterCents?.let { after ->
-                    Text(stringResource(R.string.relief_card_after), style = MaterialTheme.typography.bodySmall, color = zusatz)
-                    Betrag(after, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, autoShrink = true)
+                    Text(
+                        text = stringResource(R.string.overview_relief_after_compact, formatCents(after)),
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = zusatz,
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RateLaeuftAusZeichen(groesse = 44.dp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.relief_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = stringResource(R.string.overview_relief_compact, lenders, monthText),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = zusatz,
+                    )
+                    relief.freeAfterCents?.let { after ->
+                        Text(
+                            text = stringResource(R.string.overview_relief_after_compact, formatCents(after)),
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = zusatz,
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    HeroBetrag(
+                        cents = relief.monthlyReliefCents,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = textFarbe,
+                        mitVorzeichen = true,
+                    )
+                    Text(
+                        text = stringResource(R.string.budget_per_month),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = zusatz,
+                    )
                 }
             }
         }
     }
 }
 
-/** Konten als Listengruppe mit Gesamt, wie in der alten App. Frische Stände stehen leise als Zusatz, alte als Chip. */
+/** Konten als Material 3 Expressive Grouped Card mit harmonischen Tonal-Icon-Kreisen und Gesamtzeile. */
 @Composable
-private fun Konten(model: OverviewModel, onEditAccount: ((String) -> Unit)? = null) {
-    Abschnitt(stringResource(R.string.section_accounts))
+private fun Konten(
+    model: OverviewModel,
+    onEditAccount: ((String) -> Unit)? = null,
+    onOpenManage: (() -> Unit)? = null,
+) {
+    Abschnitt(
+        title = stringResource(R.string.section_accounts),
+        aktion = if (onOpenManage != null) {
+            {
+                TextButton(
+                    onClick = onOpenManage,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.action_manage_data))
+                }
+            }
+        } else {
+            null
+        },
+    )
     if (model.accounts.isEmpty()) return
     val today = model.today
     Listengruppe {
@@ -515,11 +849,14 @@ private fun Konten(model: OverviewModel, onEditAccount: ((String) -> Unit)? = nu
             zeile {
                 ListenZeile(
                     title = account.name,
-                    supporting = listOfNotNull(stringResource(account.kind.labelRes()), standText(account.stand, today)).joinToString(" · "),
+                    supporting = listOfNotNull(
+                        stringResource(account.kind.labelRes()),
+                        standShortText(account.stand, today),
+                    ).joinToString(" · "),
                     amountCents = account.stand?.cents,
                     leading = { IconScheibe(account.kind.icon(), Tone.Neutral) },
                     trailing = account.stand?.takeIf { it.stale }?.let { stand ->
-                        { DatenalterChip(stand.day, stand.ageDays, stale = true, today = today) }
+                        { DatenalterChip(stand.day, stand.ageDays, stale = true, today = today, modifier = Modifier.padding(top = 4.dp)) }
                     },
                     onClick = onEditAccount?.let { cb -> { cb(account.id) } },
                     onClickLabel = if (onEditAccount != null) stringResource(R.string.action_edit) else null,
@@ -539,41 +876,67 @@ private fun Konten(model: OverviewModel, onEditAccount: ((String) -> Unit)? = nu
     }
 }
 
-/** Pockets als Kachelraster (gedämpft, keine davon ist Fokus). Sie sind eine zweite Sicht auf dasselbe Geld. */
+/** Pockets als Material 3 Expressive Grouped Card mit Tonal-Icon-Kreisen und Gesamtzeile. */
 @Composable
 private fun Pockets(model: OverviewModel, onEditPocket: ((String) -> Unit)? = null) {
     if (model.pockets.isEmpty()) return
     val today = model.today
-    Abschnitt(stringResource(R.string.section_pockets), untertitel = stringResource(R.string.pockets_note))
-    KachelRaster(
-        model.pockets.map { pocket ->
-            { mod: Modifier ->
-                Kachel(
-                    modifier = mod.semantics(mergeDescendants = true) { },
+    Abschnitt(
+        title = stringResource(R.string.section_pockets),
+        untertitel = stringResource(R.string.pockets_note),
+    )
+    Listengruppe {
+        model.pockets.forEach { pocket ->
+            zeile {
+                val stand = pocket.stand
+                ListenZeile(
+                    title = pocket.name,
+                    supporting = standShortText(stand, today),
+                    amountCents = stand?.cents,
+                    leading = { IconScheibe(PocketIcon, Tone.Reserve) },
+                    trailing = stand?.takeIf { it.stale }?.let { s ->
+                        { DatenalterChip(s.day, s.ageDays, stale = true, today = today, modifier = Modifier.padding(top = 4.dp)) }
+                    },
                     onClick = onEditPocket?.let { cb -> { cb(pocket.id) } },
                     onClickLabel = if (onEditPocket != null) stringResource(R.string.action_edit) else null,
-                ) {
-                    Text(pocket.name, style = MaterialTheme.typography.titleSmall)
-                    val stand = pocket.stand
-                    if (stand == null) {
-                        Text(stringResource(R.string.account_no_stand), style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Betrag(stand.cents, style = MaterialTheme.typography.titleLarge, autoShrink = true)
-                        if (stand.stale) DatenalterChip(stand.day, stand.ageDays, stale = true, today = today)
-                    }
-                }
+                    innen = GruppenZeileInnen,
+                    betragStil = MaterialTheme.typography.titleMedium,
+                )
             }
-        },
-    )
+        }
+        zeile(fuss = true) {
+            ListenZeile(
+                title = stringResource(R.string.accounts_total),
+                amountCents = model.pocketsTotal.value,
+                innen = GruppenZeileInnen,
+                betragStil = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
 }
 
-/** „Stand von heute“ oder „Stand vom 3. Aug.“; alte Stände zeigt der Chip, nicht dieser Text. */
+/** „Gehaltstag eintragen“ statt einer Zahl, solange der Gehaltstag fehlt. */
 @Composable
-private fun standText(stand: Stand?, today: LocalDate): String? = when {
+fun salaryMissingHint(status: SalaryStatus): String? = when (status) {
+    SalaryStatus.SET -> null
+    SalaryStatus.MISSING -> stringResource(R.string.salary_missing_value)
+}
+
+/** Ruhige Kurzform des Standdatums („heute“, „3. Aug.“); alte Stände zeigt der Chip. */
+@Composable
+private fun standShortText(stand: Stand?, today: LocalDate): String? = when {
     stand == null -> stringResource(R.string.account_no_stand)
     stand.stale -> null
-    stand.ageDays == 0 -> stringResource(R.string.chip_data_today)
-    else -> stringResource(R.string.chip_data_from, formatDay(stand.day, today))
+    stand.ageDays == 0 -> stringResource(R.string.overview_stand_today_short)
+    else -> stringResource(R.string.overview_stand_from_short, formatDay(stand.day, today))
+}
+
+private class AnteilAnzeige(val part: IncomePart, val name: String, val prozent: String?, val tone: Tone)
+
+@Composable
+private fun IncomePart.anzeige(): AnteilAnzeige {
+    val tone = if (key == IncomePartKey.FREE && cents < 0) Tone.Attention else tone()
+    return AnteilAnzeige(this, stringResource(key.labelRes()), sharePercent?.let(::formatPercent), tone)
 }
 
 private fun AccountKind.labelRes(): Int = when (this) {

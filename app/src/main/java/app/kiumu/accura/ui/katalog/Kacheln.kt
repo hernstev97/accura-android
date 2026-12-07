@@ -3,6 +3,7 @@
 package app.kiumu.accura.ui.katalog
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,15 +43,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.model.Metric
 import app.kiumu.accura.data.model.MetricStatus
@@ -59,9 +60,9 @@ import app.kiumu.accura.ui.theme.Raster
 import java.time.LocalDate
 
 /*
- * Kachelsystem (Prototyp Runde 2, nach Google Health): Jede Fläche ist eine Kachel mit Radius 24 dp.
- * Gedämpft (Fläche „surfaceContainer“) für alles, kräftig (Fläche der Farbrolle) für den einen Fokus
- * eines Abschnitts. Eine Zahl tippt man an, um Datenalter, Art und „So gerechnet“ im Blatt zu sehen.
+ * Kachelsystem nach Google Health / Material 3 Expressive: großzügige tonale Flächen (24–28 dp),
+ * fein abgestuft statt 1-dp-Rahmen. Klare 3-Stufen-Hierarchie pro Kachel (leises Label → starke
+ * Hauptzahl → max. 1 kurze Kontextzeile) mit einheitlichen Grundlinien im Bento-Raster.
  */
 
 /** Fläche einer Kachel: gedämpft für den Rest, kräftig (Fläche der Farbrolle) für den Fokus. */
@@ -77,8 +78,8 @@ fun Tone.kachelText(betont: Boolean): Color = if (betont) colors().onContainer e
 fun Tone.kachelZusatz(betont: Boolean): Color = if (betont) colors().onContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
 /**
- * Kachel: Fläche mit Radius 24 dp, gedämpft oder kräftig ([betont]). Mit [onClick] ist die ganze
- * Kachel ein Ziel ab 48 dp.
+ * Kachel: tonale Fläche mit Radius 24 dp (oder [shape], z. B. 28 dp für Hero-Karten).
+ * Mit [onClick] ist die ganze Kachel ein Ziel ab 48 dp.
  */
 @Composable
 fun Kachel(
@@ -86,6 +87,9 @@ fun Kachel(
     tone: Tone = Tone.Neutral,
     betont: Boolean = false,
     innen: Dp = Raster.Rand,
+    shape: Shape = MaterialTheme.shapes.large,
+    flaeche: Color? = null,
+    textFarbe: Color? = null,
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -97,21 +101,21 @@ fun Kachel(
     }
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = tone.kachelFlaeche(betont),
-        contentColor = tone.kachelText(betont),
+        shape = shape,
+        color = flaeche ?: tone.kachelFlaeche(betont),
+        contentColor = textFarbe ?: tone.kachelText(betont),
     ) {
         Column(
             modifier = Modifier.then(click).heightIn(min = 48.dp).padding(innen),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
         )
     }
 }
 
 /**
- * Wert-Kachel nach dem Raster „Die wichtigsten Messwerte“: Name, Wert groß, ein Satz dazu.
- * Ist der Wert alt oder nicht berechenbar, steht das als Chip darunter.
+ * Wert-Kachel mit strenger 3-Stufen-Hierarchie: leises Label → starke Hauptzahl ([HeroBetragText])
+ * → kurze Kontextzeile. Im [KachelRaster] teilen sich benachbarte Kacheln Höhe und Grundlinie.
  * Ein Tipp öffnet das Blatt mit Datenalter, Art und „So gerechnet“.
  */
 @Composable
@@ -128,6 +132,7 @@ fun WertKachel(
     var offen by rememberSaveable(metric.key) { mutableStateOf(false) }
     val hint = missingHintFor(metric, missingHint)
     val zusatz = tone.kachelZusatz(betont)
+    val stacked = LocalDensity.current.fontScale >= StackedFontScale
     Kachel(
         modifier = modifier,
         tone = tone,
@@ -136,25 +141,35 @@ fun WertKachel(
         onClickLabel = stringResource(R.string.how_calculated_open),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Raster.Eng), verticalAlignment = Alignment.CenterVertically) {
-            if (!betont) RollenPunkt(tone)
-            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (!betont) RollenPunkt(tone, groesse = 8.dp)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = zusatz,
+                maxLines = if (stacked) Int.MAX_VALUE else 1,
+                modifier = Modifier.weight(1f),
+            )
         }
         if (hint != null) {
             Text(hint, style = MaterialTheme.typography.titleMedium, color = zusatz)
         } else {
-            Text(
-                metricDisplayValue(metric),
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.headlineSmall.fontSize),
+            HeroBetragText(
+                text = metricDisplayValue(metric),
+                style = MaterialTheme.typography.headlineSmall,
             )
         }
-        supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = zusatz) }
+        supporting?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = zusatz,
+                maxLines = if (stacked) Int.MAX_VALUE else 2,
+            )
+        }
         if (metric.status != MetricStatus.OK) {
             Spacer(Modifier.weight(1f))
             FlowRow(
-                modifier = Modifier.padding(top = Raster.Eng),
+                modifier = Modifier.padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
                 verticalArrangement = Arrangement.spacedBy(Raster.Eng),
             ) {
@@ -171,8 +186,88 @@ fun WertKachel(
 
 /** Kleiner Punkt in der Akzentfarbe einer Rolle, vor dem Namen einer gedämpften Kachel. */
 @Composable
-fun RollenPunkt(tone: Tone, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.size(10.dp).clip(CircleShape).background(tone.colors().accent))
+fun RollenPunkt(tone: Tone, modifier: Modifier = Modifier, groesse: Dp = 10.dp) {
+    Box(modifier = modifier.size(groesse).clip(CircleShape).background(tone.colors().accent))
+}
+
+/**
+ * Dezenter, runder Tonal-Icon-Button (mindestens 48 × 48 dp) für Kopfzeilen-Aktionen.
+ * Optional mit kleinem Status-Indikatorpunkt ([indikatorFarbe]), z. B. für Frische der Stände.
+ */
+@Composable
+fun TonalIconKnopf(
+    icon: ImageVector,
+    beschreibung: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    flaeche: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    inhaltFarbe: Color = MaterialTheme.colorScheme.onSurface,
+    indikatorFarbe: Color? = null,
+    enabled: Boolean = true,
+) {
+    val effektiveFlaeche = if (enabled) flaeche else flaeche.copy(alpha = 0.5f)
+    val effektiverInhalt = if (enabled) inhaltFarbe else inhaltFarbe.copy(alpha = 0.38f)
+    Surface(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = beschreibung },
+        shape = CircleShape,
+        color = effektiveFlaeche,
+        contentColor = effektiverInhalt,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(21.dp))
+            if (indikatorFarbe != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 10.dp, end = 10.dp)
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(indikatorFarbe)
+                        .border(1.5.dp, effektiveFlaeche, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Kompakte tonale Aktions-Pille (mindestens 48 dp hoch, ganz rund) ohne harten 1-dp-Rahmen.
+ */
+@Composable
+fun TonalAktionsPille(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    flaeche: Color = MaterialTheme.colorScheme.primaryContainer,
+    inhaltFarbe: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    beschreibung: String? = null,
+) {
+    Surface(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .let { mod -> if (beschreibung != null) mod.semantics { contentDescription = beschreibung } else mod },
+        shape = CircleShape,
+        color = flaeche,
+        contentColor = inhaltFarbe,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelLarge, softWrap = false, maxLines = 1)
+        }
+    }
 }
 
 /**

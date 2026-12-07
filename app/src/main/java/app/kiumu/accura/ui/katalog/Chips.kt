@@ -2,7 +2,6 @@ package app.kiumu.accura.ui.katalog
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -78,14 +77,14 @@ fun DatenalterChip(
     val shape = RoundedCornerShape(corner.roundToInt())
     if (stale) {
         val colors = AccuraTheme.colors.attention
-        val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
         Surface(
             modifier = modifier.drawBehind {
                 val radius = size.height * corner / 100f
                 drawRoundRect(
-                    color = colors.accent,
+                    color = colors.accent.copy(alpha = 0.7f),
                     cornerRadius = CornerRadius(radius),
-                    style = Stroke(width = 2.dp.toPx(), pathEffect = dash),
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash),
                 )
             },
             shape = shape,
@@ -94,9 +93,9 @@ fun DatenalterChip(
         ) { ChipContent(text = text, icon = ClockIcon) }
     } else {
         Surface(
-            modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape),
+            modifier = modifier,
             shape = shape,
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) { ChipContent(text = text, icon = Icons.Default.Check) }
     }
@@ -122,38 +121,39 @@ fun DatenalterChip(metric: Metric, today: LocalDate, modifier: Modifier = Modifi
 /** Fehlt eine Angabe, steht das als eigene Form da: Strich statt Haken oder Uhr. */
 @Composable
 fun NichtBerechenbarChip(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(10.dp)
     Surface(
-        modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape),
+        modifier = modifier,
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) { ChipContent(text = stringResource(R.string.chip_unavailable), icon = DashIcon) }
 }
 
 @Composable
 private fun ChipContent(text: String, icon: ImageVector) {
     Row(
-        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(6.dp))
         Text(text = text, style = MaterialTheme.typography.labelMedium)
     }
 }
 
-/** Schlichte Textmarke mit Rand für Art und Status einer Zahl (eingetragen, geplant, berechnet …). */
+/** Ruhige tonale Textmarke ohne 1-dp-Rahmen für Art und Status einer Zahl (eingetragen, geplant, berechnet …). */
 @Composable
 fun Marke(text: String, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelMedium,
         )
     }

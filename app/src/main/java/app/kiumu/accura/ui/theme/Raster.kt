@@ -20,21 +20,22 @@ import androidx.compose.ui.unit.dp
 object Raster {
     val Rand = 16.dp
     val Luecke = 12.dp
-    val Abschnitt = 12.dp
+    val Abschnitt = 10.dp
     val Eng = 8.dp
-    val Fuge = 2.dp
+    val Fuge = 3.dp
     val Hauptkarte = 20.dp
+    val SubKachel = RoundedCornerShape(20.dp)
 }
 
 /**
- * Radien: Karten, Kacheln und Listengruppen außen 24 dp (`large`), Flächen in einer Karte 12 dp
- * (`medium`), die inneren Ecken einer Listengruppe 4 dp (`extraSmall`), Knöpfe und Anteil-Pillen ganz
- * rund. `extraLarge` (28 dp) bleibt für das untere Blatt, wie in Material 3.
+ * Radien: Hero-Karten 28 dp (`extraLarge`), Bento-Kacheln und Listengruppen außen 24 dp (`large`),
+ * Sub-Karten 20 dp (`Raster.SubKachel`), innere Flächen 14 dp (`medium`), innere Ecken einer
+ * Listengruppe 4 dp (`extraSmall`), Knöpfe und Pillen ganz rund.
  */
 val AccuraShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )

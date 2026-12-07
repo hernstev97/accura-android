@@ -140,6 +140,24 @@
     <string name="relief_title">Nächster Spielraum</string>
     <string name="relief_free_after">Danach frei im Monat: %1$s</string>
     <string name="relief_from">Ab %1$s</string>
+    <string name="overview_stands_fresh_today">Stände aktuell · heute</string>
+    <string name="overview_stands_fresh_from">Stände aktuell · Stand %1$s</string>
+    <string name="overview_hero_title">Einkommens-Aufteilung</string>
+    <string name="overview_hero_income">%1$s / Monat</string>
+    <string name="overview_ring_center_sub">%1$s · %2$s</string>
+    <string name="overview_until_salary_title">Bis zum nächsten Gehalt</string>
+    <string name="overview_until_salary_per_day">%1$s / Tag</string>
+    <string name="overview_until_salary_per_week">%1$s / Woche</string>
+    <string name="overview_until_salary_rest">%1$s Rest</string>
+    <string name="overview_until_salary_negative">Kein freier Rahmen bis zum Gehalt</string>
+    <string name="overview_tile_reserves_short">In Pockets</string>
+    <string name="overview_tile_buffer_short">Nötige Kosten</string>
+    <string name="overview_tile_debt_short">Nach Plan</string>
+    <string name="overview_debt_remaining">Restschuld</string>
+    <string name="overview_relief_compact">%1$s · ab %2$s</string>
+    <string name="overview_relief_after_compact">Danach frei: %1$s</string>
+    <string name="overview_stand_today_short">heute</string>
+    <string name="overview_stand_from_short">%1$s</string>
 
     <!-- Demnächst -->
     <string name="upcoming_title">Bis zum Gehalt</string>
@@ -573,6 +591,32 @@
     <string name="spending_overview_teaser_title">Tägliche Ausgaben</string>
     <string name="spending_overview_teaser_spent">%1$s im %2$s ausgegeben</string>
     <string name="spending_overview_teaser_action">Tägliche Ausgaben öffnen</string>
+    <string name="spending_action_book_short">Buchen</string>
+    <string name="spending_month_prev">Vorheriger Monat</string>
+    <string name="spending_month_next">Nächster Monat</string>
+    <string name="spending_hero_income_pill">Eingänge %1$s</string>
+    <string name="spending_compare_vs_prev">%1$s ggü. Vormonat</string>
+    <string name="spending_compare_vs_prev_with_avg">%1$s ggü. Vormonat · Ø %2$s</string>
+    <string name="spending_compare_vs_avg">%1$s ggü. Schnitt · Ø %2$s</string>
+    <string name="spending_compare_same_prev">Wie Vormonat</string>
+    <string name="spending_compare_same_avg">Im Schnitt</string>
+    <string name="spending_compare_tab_prev">Vormonat</string>
+    <string name="spending_compare_tab_avg">Ø 3 Mon.</string>
+    <string name="spending_compare_tab_avg_n">Ø %1$d Mon.</string>
+    <string name="spending_bar_chart_desc">Ausgaben im %1$s: insgesamt %2$s.</string>
+    <string name="spending_bar_week_short">W%1$d</string>
+    <string name="spending_bar_day_short">%1$d.</string>
+    <string name="spending_weeks_details_toggle">Wochenwerte</string>
+    <string name="spending_draft_category_pick">Kategorie für %1$s wählen</string>
+    <string name="spending_draft_category_sheet_title">Kategorie wählen</string>
+    <string name="spending_draft_dismiss_action">Entwurf verwerfen</string>
+    <string name="spending_groceries_of_budget">von %1$s</string>
+    <string name="spending_groceries_remaining">Noch %1$s frei</string>
+    <string name="spending_groceries_over">%1$s über Budget</string>
+    <string name="spending_other_budgets_toggle">Weitere Budgets (%1$d)</string>
+    <string name="spending_category_meta_with_delta">%1$s · %2$s</string>
+    <string name="spending_day_today">Heute · %1$s</string>
+    <string name="spending_day_yesterday">Gestern · %1$s</string>
 
     <!-- Monatsvergleich -->
     <string name="comparison_section_title">Monatsvergleich</string>
@@ -689,6 +733,14 @@
     <plurals name="drafts_open_count">
         <item quantity="one">%d Entwurf offen</item>
         <item quantity="other">%d Entwürfe offen</item>
+    </plurals>
+    <plurals name="spending_revolut_inbox_title">
+        <item quantity="one">%d neuer Revolut-Fund</item>
+        <item quantity="other">%d neue Revolut-Funde</item>
+    </plurals>
+    <plurals name="spending_drafts_inbox_title">
+        <item quantity="one">%d offener Entwurf</item>
+        <item quantity="other">%d offene Entwürfe</item>
     </plurals>
     <plurals name="allowance_days_remaining">
         <item quantity="one">Noch %d Tag bis zum Gehalt</item>

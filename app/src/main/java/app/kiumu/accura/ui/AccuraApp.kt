@@ -487,6 +487,8 @@ private fun MainScaffold(graph: AppGraph) {
                         onOpenSpending = if (canEdit) ({ navigateToTab(Destination.Spending) }) else null,
                         onEditAccount = if (canEdit) ({ id -> quickSheet = QuickSheet.Account(id) }) else null,
                         onEditPocket = if (canEdit) ({ id -> quickSheet = QuickSheet.Pocket(id) }) else null,
+                        onOpenManage = if (canEdit) ({ navigateTo(VerwaltenRoute) }) else null,
+                        onOpenSettings = if (canEdit) ({ navigateTo(EinstellungenRoute) }) else null,
                     )
                 }
             }

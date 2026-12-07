@@ -164,12 +164,15 @@ fun GespeichertZeichen(gespeichert: Boolean, modifier: Modifier = Modifier) {
  * Monat und Betrag.
  */
 @Composable
-fun RateLaeuftAusZeichen(modifier: Modifier = Modifier) {
+fun RateLaeuftAusZeichen(
+    modifier: Modifier = Modifier,
+    groesse: androidx.compose.ui.unit.Dp = 44.dp,
+) {
     val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.SoftBurst) }
     val progress = zustandsFortschritt(ziel = true, startBeiNull = true)
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(groesse)
             .clip(MorphForm(morph, progress))
             .background(AccuraTheme.colors.free.accent)
             .clearAndSetSemantics { },

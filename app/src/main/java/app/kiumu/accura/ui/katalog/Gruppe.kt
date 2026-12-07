@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import app.kiumu.accura.ui.theme.Raster
 
 /** Abstand innerhalb einer Zeile einer [Listengruppe]. */
-val GruppenZeileInnen = PaddingValues(horizontal = Raster.Rand, vertical = 10.dp)
+val GruppenZeileInnen = PaddingValues(horizontal = Raster.Rand, vertical = 12.dp)
 
 /** Sammelt die Zeilen einer [Listengruppe]; [fuss] hebt eine Summenzeile („Gesamt“) leicht ab. */
 class ListengruppeInhalt internal constructor() {
@@ -32,7 +32,7 @@ class ListengruppeInhalt internal constructor() {
 }
 
 /**
- * Listengruppe (Material 3 Expressive): Zeilen als einzelne Flächen mit 2 dp Fuge, außen 24 dp rund,
+ * Listengruppe (Material 3 Expressive): Zeilen als einzelne Flächen mit 3 dp Fuge, außen 24 dp rund,
  * innen 4 dp. Ersetzt Trennlinien; jede Zeile ist eine [ListenZeile] mit [GruppenZeileInnen].
  */
 @Composable
@@ -59,9 +59,15 @@ private fun gruppenForm(index: Int, anzahl: Int): Shape {
 
 /** Runde Scheibe mit Symbol vor einer Listenzeile, in der Fläche einer Farbrolle. */
 @Composable
-fun IconScheibe(icon: ImageVector, tone: Tone, modifier: Modifier = Modifier) {
+fun IconScheibe(
+    icon: ImageVector,
+    tone: Tone,
+    modifier: Modifier = Modifier,
+    groesse: androidx.compose.ui.unit.Dp = 40.dp,
+    iconGroesse: androidx.compose.ui.unit.Dp = 20.dp,
+) {
     val colors = tone.colors()
-    Surface(modifier = modifier.size(40.dp), shape = CircleShape, color = colors.container, contentColor = colors.onContainer) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+    Surface(modifier = modifier.size(groesse), shape = CircleShape, color = colors.container, contentColor = colors.onContainer) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(iconGroesse)) }
     }
 }

@@ -359,13 +359,29 @@ fun Leerzustand(
     }
 }
 
-/** Abschnittsüberschrift, optional mit einem leisen Satz darunter. Darüber steht mehr Luft als zwischen Kacheln. */
+/** Abschnittsüberschrift, optional mit einem leisen Satz darunter und einer Aktion rechts. */
 @Composable
-fun Abschnitt(title: String, modifier: Modifier = Modifier, untertitel: String? = null) {
-    Column(modifier = modifier.padding(top = Raster.Abschnitt), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+fun Abschnitt(
+    title: String,
+    modifier: Modifier = Modifier,
+    untertitel: String? = null,
+    aktion: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = Raster.Abschnitt), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            aktion?.invoke()
+        }
         untertitel?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
