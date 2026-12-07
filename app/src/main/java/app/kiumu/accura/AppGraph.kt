@@ -24,6 +24,7 @@ fun DebugScenario.nextWithData(): DebugScenario = when (this) {
 /** Schalter, die es nur im Debug-Build gibt. */
 interface DebugTools {
     val scenario: StateFlow<DebugScenario>
+    val supportsScenarios: Boolean get() = true
     fun select(scenario: DebugScenario)
 }
 

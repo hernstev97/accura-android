@@ -1,29 +1,26 @@
 package app.kiumu.accura
 
 import android.content.Context
-import app.kiumu.accura.auth.FakeAuthGateway
-import app.kiumu.accura.data.fake.FakeFinanceRepository
+import app.kiumu.accura.auth.LocalAuthGateway
+import app.kiumu.accura.data.local.AccuraDatabase
+import app.kiumu.accura.data.local.LocalFinanceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-private class FakeDebugTools : DebugTools {
+private class LocalDebugTools : DebugTools {
     private val state = MutableStateFlow(DebugScenario.STANDARD)
     override val scenario: StateFlow<DebugScenario> = state
+    override val supportsScenarios: Boolean = false
     override fun select(scenario: DebugScenario) {
         state.value = scenario
     }
 }
 
 fun createAppGraph(context: Context): AppGraph {
-    val tools = FakeDebugTools()
-    val assets = context.applicationContext.assets
-    val repository = FakeFinanceRepository(
-        scenario = tools.scenario,
-        readJson = { name -> assets.open("$name.json").bufferedReader().use { it.readText() } },
-    )
+    val db = AccuraDatabase.getInstance(context)
     return AppGraph(
-        auth = FakeAuthGateway(latencyMillis = 400),
-        finance = repository,
-        debugTools = tools,
+        auth = LocalAuthGateway(),
+        finance = LocalFinanceRepository(db),
+        debugTools = LocalDebugTools(),
     )
 }

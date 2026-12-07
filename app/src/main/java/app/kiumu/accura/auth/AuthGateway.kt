@@ -30,6 +30,7 @@ sealed interface AuthResult {
  */
 interface AuthGateway {
     val session: StateFlow<Session>
+    val canSignOut: Boolean get() = true
 
     /** Schickt einen Code an die Adresse. */
     suspend fun requestCode(email: String): AuthResult

@@ -1,8 +1,14 @@
 package app.kiumu.accura
 
 import android.content.Context
-import app.kiumu.accura.auth.NotConfiguredAuthGateway
-import app.kiumu.accura.data.NotConnectedFinanceRepository
+import app.kiumu.accura.auth.LocalAuthGateway
+import app.kiumu.accura.data.local.AccuraDatabase
+import app.kiumu.accura.data.local.LocalFinanceRepository
 
-fun createAppGraph(@Suppress("UNUSED_PARAMETER") context: Context): AppGraph =
-    AppGraph(auth = NotConfiguredAuthGateway, finance = NotConnectedFinanceRepository)
+fun createAppGraph(context: Context): AppGraph {
+    val db = AccuraDatabase.getInstance(context)
+    return AppGraph(
+        auth = LocalAuthGateway(),
+        finance = LocalFinanceRepository(db),
+    )
+}
