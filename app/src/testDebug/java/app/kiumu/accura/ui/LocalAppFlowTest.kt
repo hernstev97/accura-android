@@ -21,6 +21,7 @@ import app.kiumu.accura.data.DebtStandEntry
 import app.kiumu.accura.data.RecordStandsRequest
 import app.kiumu.accura.data.local.AccuraDatabase
 import app.kiumu.accura.data.local.LocalFinanceRepository
+import app.kiumu.accura.revolut.RevolutReaderController
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -59,6 +60,17 @@ class LocalAppFlowTest {
         override fun select(scenario: DebugScenario) = Unit
     }
 
+    private fun fakeRevolutReader(initialAccess: Boolean = false, initialEnabled: Boolean = false) =
+        object : RevolutReaderController {
+            private val enabledState = MutableStateFlow(initialEnabled)
+            override val readerEnabled: StateFlow<Boolean> = enabledState
+            override fun setReaderEnabled(enabled: Boolean) {
+                enabledState.value = enabled
+            }
+            override fun hasSystemAccess(): Boolean = initialAccess
+            override fun openSystemListenerSettings() = Unit
+        }
+
     private val dbRule = object : ExternalResource() {
         override fun before() {
             db = AccuraDatabase.inMemory(RuntimeEnvironment.getApplication())
@@ -67,6 +79,7 @@ class LocalAppFlowTest {
                 finance = LocalFinanceRepository(db, fixedClock, allowSampleData = true),
                 clock = fixedClock,
                 debugTools = localDebugTools,
+                revolutReader = fakeRevolutReader(),
             )
         }
 
@@ -169,12 +182,55 @@ class LocalAppFlowTest {
             clock = fixedClock,
             debugTools = null,
             requireSecureWindow = true,
+            revolutReader = fakeRevolutReader(),
         )
         rule.setContent { AccuraApp(releaseGraph, dynamicColor = false) }
         rule.onNodeWithContentDescription("Konto").performClick()
         rule.onNodeWithText("Einstellungen & Sicherung").performClick()
         waitForText("Lokaler Modus")
         assertEquals(0, rule.onAllNodes(hasText("Anonyme Beispieldaten laden")).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodes(hasText("Revolut-Push-Simulator")).fetchSemanticsNodes().size)
+        rule.onNodeWithText("Revolut-Mitlesen in accura").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun `Ausgaben zeigt Entwuerfe bestaetigt sie und erfasst manuelle Buchung`() {
+        start()
+        loadSampleViaSettings()
+
+        rule.onNode(hasClickAction() and hasText("Ausgaben")).performClick()
+        waitForText("Tägliche Ausgaben")
+        waitForText("Entwürfe prüfen (2)")
+        waitForText("REWE Markt")
+
+        // Ersten Entwurf (REWE Markt) bestaetigen
+        rule.onAllNodes(hasClickAction() and hasText("Bestätigen"))[0].performScrollTo().performClick()
+        waitForText("Entwürfe prüfen (1)")
+
+        // Manuelle Buchung erfassen
+        rule.onNode(hasClickAction() and hasText("Buchung erfassen")).performScrollTo().performClick()
+        waitForText("Neue Buchung")
+        rule.onNode(hasSetTextAction() and hasText("Betrag")).performTextReplacement("4,80")
+        rule.onNode(hasSetTextAction() and hasText("Händler / Empfänger")).performTextReplacement("Hofladen")
+        rule.onNode(hasClickAction() and hasText("Speichern")).performScrollTo().performClick()
+
+        waitForText("Hofladen")
+    }
+
+    @Test
+    fun `Debug-Push-Simulator speist anonyme Revolut-Entwuerfe ein und dedupliziert`() {
+        start()
+        rule.onNodeWithContentDescription("Konto").performClick()
+        rule.onNodeWithText("Entwicklung").performClick()
+        waitForText("Revolut-Push-Simulator")
+        rule.onNode(hasClickAction() and hasText("Alle 5 Beispiel-Pushes senden")).performScrollTo().performClick()
+        waitForText("4 Entwürfe angelegt, 1 Duplikate übersprungen.")
+
+        rule.onNodeWithContentDescription("Zurück").performClick()
+        rule.onNode(hasClickAction() and hasText("Ausgaben")).performClick()
+        waitForText("Entwürfe prüfen (4)")
+        waitForText("REWE")
+        waitForText("Cinema")
     }
 
     @Test

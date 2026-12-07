@@ -3,23 +3,24 @@
 > **Zielgruppe:** Agenten und Steven beim Weiterbauen.
 > **Zweck:** Wo was liegt und warum. Nur Gebautes.
 
-Stand: Lokaler Modus mit Room-Persistenz, lokalem Kotlin-Rechenkern, Erfassungs- und Bearbeitungs-UI sowie Einspar-Hinweisen (Auftrag 0312).
+Stand: Lokaler Modus mit Room-Persistenz (Schema v2 inkl. `MIGRATION_1_2`), lokalem Kotlin-Rechenkern, täglichen Ausgaben & Eingängen samt Revolut-Benachrichtigungs-Mitleser, Erfassungs- und Bearbeitungs-UI sowie Einspar-Hinweisen (Aufträge 0312 & 0313).
 
 Paket `app.kiumu.accura` im Modul `app`. Es gibt ein einziges Gradle-Modul. Theme und Bausteinkatalog sind klar abgegrenzte Pakete (`ui/theme`, `ui/katalog`), kein eigenes Modul: Ein zweites Modul brächte Build-Aufwand ohne Nutzen (AGENTS.md: einfach vor clever).
 
 | Paket | Inhalt |
 | --- | --- |
-| `data/` | `FinanceRepository` (eine Schnittstelle für Lesen, Schreiben, Stände, Export/Import), `EditResult`, `ViewState`, `ErrorKind`, `FinanceJson`, `todayFlow` (Tageswechsel) |
-| `data/model/` | Kotlin-Modelle (`OverviewModel`, `BudgetModel`, `DebtsModel`, `DebtScheduleModel`, `UpcomingModel`, `HintsModel`, `EditableRecords`, `Metric`), siehe [datenschicht.md](datenschicht.md) |
-| `data/kern/` | Reiner lokaler Rechenkern in Kotlin (Cent in `Long`, Tilgungsplan, BGB-Kündigungsfristen, Einspar-Hinweise, Validierung, JSON-Export/-Import) |
-| `data/local/` | Room-Datenbank (`AccuraDatabase`, `AccuraDao`, `Entities`) und `LocalFinanceRepository` |
+| `data/` | `FinanceRepository` (eine Schnittstelle für Lesen, Schreiben, Stände, tägliche Buchungen, Export/Import), `EditResult`, `ViewState`, `ErrorKind`, `FinanceJson`, `todayFlow` (Tageswechsel) |
+| `data/model/` | Kotlin-Modelle (`OverviewModel`, `SpendingModel`, `BudgetModel`, `DebtsModel`, `DebtScheduleModel`, `UpcomingModel`, `HintsModel`, `EditableRecords`, `Metric`), siehe [datenschicht.md](datenschicht.md) |
+| `data/kern/` | Reiner lokaler Rechenkern in Kotlin (Cent in `Long`, Ausgaben- & Budget-vs.-Ist-Kern `SpendingKern`, Revolut-Parser `RevolutNotificationParser`, Tilgungsplan, BGB-Kündigungsfristen, Einspar-Hinweise, Validierung, JSON-Export/-Import v2) |
+| `data/local/` | Room-Datenbank v2 (`AccuraDatabase` mit `MIGRATION_1_2`, `AccuraDao`, `Entities` inkl. `transactions` & `merchant_rules`) und `LocalFinanceRepository` |
+| `revolut/` | Streng freiwilliger `RevolutNotificationListenerService` (`BIND_NOTIFICATION_LISTENER_SERVICE`, nur `com.revolut.revolut`) und `RevolutReaderController` (`AndroidRevolutReaderController`) |
 | `auth/` | `AuthGateway` (`LocalAuthGateway` für den direkten Start ohne Login-Schranke im lokalen Modus; `FakeAuthGateway` für Tests) |
 | `ui/theme/` | `AccuraTheme` (Material 3 Expressive, Dynamic Color, „Animationen entfernen“), feste Farbrollen `AccuraColors`, Rückfall-Schema `RueckfallFarben` (erzeugt), Schrift und Skala `Typografie`, Abstände und Radien `Raster` und `AccuraShapes` |
 | `ui/katalog/` | Bausteine nach dem Leitfaden: Hauptzahl-Karte, Kennzahl, „So gerechnet“, Liste, Hinweis, Einspar-Hinweis, Leerzustand, Datenalter-Chip und Art, Betragsfeld, Auswahl, Schrittanzeige, Aufteilungsbalken, Expressive-Zeichen (`Expressive.kt`), Navigationsleiste (`Navigation.kt`), Lade-, Fehler- und Veraltet-Zustand, `Bausteinkatalog`. Dazu aus Runde 2: Kachel, Wert-Kachel, Blatt und Pillen-Knopf (`Kacheln.kt`), Ring und Anteil-Pille (`Aufteilung.kt`), Listengruppe (`Gruppe.kt`), Zeitleiste (`Zeitleiste.kt`), Diagramme mit Canvas (`Diagramme.kt`) |
 | `ui/format/` | Anzeigeformate (Cent, Prozent, Datum, Achsengrenzen für Diagramme, `parseBetrag`), reine Funktionen ohne eigene Prozent-Rundung |
-| `ui/screens/` | Übersicht, Demnächst, Budget, Schulden (inkl. Tilgungsplan), Einspar-Hinweise (`HinweiseScreen`), „Stände aktualisieren“ (`StaendeScreen`), Verwalten (`VerwaltenScreen`), Ersterfassung (`ErsterfassungScreen`), Einstellungen/Sicherung (`EinstellungenScreen`), Editier-Blätter (`EditSheets`), Debug-Menü |
+| `ui/screens/` | Übersicht, Ausgaben (`AusgabenScreen` + `TransactionEditSheet`), Demnächst, Budget, Schulden (inkl. Tilgungsplan), Einspar-Hinweise (`HinweiseScreen`), „Stände aktualisieren“ (`StaendeScreen`), Verwalten (`VerwaltenScreen`), Ersterfassung (`ErsterfassungScreen`), Einstellungen/Sicherung inkl. Revolut-Mitleser (`EinstellungenScreen`), Editier-Blätter (`EditSheets`), Debug-Menü inkl. Revolut-Push-Simulator (`DebugScreen`) |
 | `ui/anmeldung/` | Anmeldeseite und ihr ViewModel (für spätere Clerk-Anbindung erhalten) |
-| `ui/navigation/` | die vier Hauptziele und die Pflege-/Hinweis-Routen |
+| `ui/navigation/` | die fünf Hauptziele (`Übersicht`, `Ausgaben`, `Demnächst`, `Budget`, `Schulden`) und die Pflege-/Hinweis-Routen |
 | `src/debug/` | `createAppGraph` mit `LocalAuthGateway` und `LocalFinanceRepository` (`allowSampleData = true`, `requireSecureWindow = false`) sowie Debug-Werkzeugen (`Bausteinkatalog`, anonyme Beispieldaten) |
 | `src/release/` | `createAppGraph` im lokalen Modus (`LocalAuthGateway`, `LocalFinanceRepository` mit `allowSampleData = false` und `requireSecureWindow = true` für `FLAG_SECURE`) |
 
@@ -30,7 +31,7 @@ Paket `app.kiumu.accura` im Modul `app`. Es gibt ein einziges Gradle-Modul. Them
 ## Anmeldung und Navigation
 
 - `AuthGateway` bleibt als Schnittstelle erhalten; `LocalAuthGateway` liefert direkt `Session.SignedIn` (`canSignOut = false`).
-- Angemeldet: `Scaffold` mit Titel, Schnellzugriff auf „Einspar-Hinweise“, Konto-/Verwaltungs-Menü („Stände aktualisieren“, „Einspar-Hinweise“, „Daten verwalten“, „Ersterfassung“, „Einstellungen & Sicherung“, im Debug-Build „Entwicklung“), `AccuraNavigationsleiste` (`ShortNavigationBar` im Bausteinkatalog) mit den vier Hauptansichten (Compose Navigation) und einer Snackbar. Die Leiste skaliert die Schrift nur bis 130 %, weil vier Namen sonst mitten im Wort brechen; der Inhalt skaliert voll.
+- Angemeldet: `Scaffold` mit Titel, Schnellzugriff auf „Einspar-Hinweise“, Konto-/Verwaltungs-Menü („Stände aktualisieren“, „Einspar-Hinweise“, „Daten verwalten“, „Ersterfassung“, „Einstellungen & Sicherung“, im Debug-Build „Entwicklung“), `AccuraNavigationsleiste` (`ShortNavigationBar` im Bausteinkatalog) mit den fünf Hauptansichten (Compose Navigation) und einer Snackbar. Die Leiste begrenzt die Schrift-Skalierung bei fünf Zielen (`TextAutoSize` + max. 100 %), damit kein Tab-Name abgeschnitten wird; der Seiteninhalt skaliert voll.
 - Die Hauptaktionen „Stände aktualisieren“ (Übersicht), „Gehaltstag eintragen“ (Demnächst) und „Erste Stände eintragen“ (Leerzustand) öffnen direkt die echten Erfassungs- und Pflege-Flows.
 
 ## Material 3 und Version
@@ -66,7 +67,7 @@ Robolectric läuft mit Android 16 (API 36, `robolectric.properties`): Mit API 37
 ## Offen
 
 - Clerk (`clerk-android-api`) und Convex-Client als optionale Synchronisation hinter `AuthGateway` und `FinanceRepository`, plus MCP-Anbindung.
-- Tägliche Ausgaben und Revolut-Benachrichtigungs-Mitleser (Folgeauftrag 0313).
+- CSV-Import für historische Kontoauszüge (Quelle `CSV` ist im Datenmodell bereits vorbereitet).
 - Biometrische Sperre und verschlüsselte Offline-Kopie (Phase 5).
 - TalkBack-Durchgang von Hand auf dem echten Pixel-Gerät.
 - CI für die App (Lint, Tests, `verifyRoborazziDebug`).

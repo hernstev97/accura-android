@@ -3,21 +3,28 @@ package app.kiumu.accura.data.local
 import app.kiumu.accura.data.AccountInputRequest
 import app.kiumu.accura.data.AccountStandEntry
 import app.kiumu.accura.data.BudgetItemInputRequest
+import app.kiumu.accura.data.ConfirmDraftRequest
 import app.kiumu.accura.data.DebtInputRequest
 import app.kiumu.accura.data.EditErrorCode
 import app.kiumu.accura.data.EditResult
 import app.kiumu.accura.data.PocketInputRequest
 import app.kiumu.accura.data.RecordStandsRequest
+import app.kiumu.accura.data.TransactionInputRequest
 import app.kiumu.accura.data.UpdateSettingsRequest
 import app.kiumu.accura.data.ViewState
+import app.kiumu.accura.data.kern.RevolutNotificationParser
+import app.kiumu.accura.data.kern.SpendingKern
 import app.kiumu.accura.data.model.AccountKind
 import app.kiumu.accura.data.model.BudgetKind
 import app.kiumu.accura.data.model.DebtKind
 import app.kiumu.accura.data.model.HintItemStatus
 import app.kiumu.accura.data.model.Necessity
+import app.kiumu.accura.data.model.TransactionDirection
+import app.kiumu.accura.data.model.TransactionStatus
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -197,5 +204,117 @@ class LocalFinanceRepositoryTest {
         val msg = (badJson as EditResult.Failure).message.orEmpty()
         assertTrue(msg.contains("Sicherungsdatei"))
         assertTrue(!msg.contains("Expected") && !msg.contains("JSON"))
+    }
+
+    @Test
+    fun `Revolut-Entwurf dedupliziert und gemerkte Haendler-Regel kategorisiert Folgebuchung`() = runTest {
+        val parsed = RevolutNotificationParser.parse(
+            title = "Kartenzahlung",
+            text = "Du hast 14,50 € bei Bäcker Müller bezahlt",
+            postTimeMillis = Instant.parse("2026-08-08T08:00:00Z").toEpochMilli(),
+        )!!
+        val first = repo.ingestRevolutDraft(parsed) as EditResult.Success
+        assertTrue(first.value.inserted)
+        val duplicate = repo.ingestRevolutDraft(parsed) as EditResult.Success
+        assertTrue(!duplicate.value.inserted)
+
+        val month = YearMonth.from(today)
+        val initialSpending = (repo.spending(month, today).first() as ViewState.Data).model
+        assertEquals(1, initialSpending.draftCount)
+        assertEquals(SpendingKern.Categories.OTHER, initialSpending.drafts.single().category)
+
+        val confirmRes = repo.confirmTransactionDraft(
+            ConfirmDraftRequest(
+                transactionId = initialSpending.drafts.single().id,
+                category = SpendingKern.Categories.GROCERIES,
+                saveMerchantRule = true,
+            ),
+        )
+        assertTrue(confirmRes is EditResult.Success)
+
+        val afterConfirm = (repo.spending(month, today).first() as ViewState.Data).model
+        assertEquals(0, afterConfirm.draftCount)
+        assertEquals(1_450L, afterConfirm.confirmedExpensesCents)
+        assertEquals(1, repo.records().first().merchantRules.size)
+
+        // Spaeterer Einkauf beim selben Haendler bekommt automatisch „Lebensmittel“ als Vorschlag
+        val nextPush = RevolutNotificationParser.parse(
+            title = "Kartenzahlung",
+            text = "Du hast 6,20 € bei Bäcker Müller bezahlt",
+            postTimeMillis = Instant.parse("2026-08-08T12:00:00Z").toEpochMilli(),
+        )!!
+        val nextIngest = repo.ingestRevolutDraft(nextPush) as EditResult.Success
+        assertTrue(nextIngest.value.inserted)
+        val withNewDraft = (repo.spending(month, today).first() as ViewState.Data).model
+        assertEquals(SpendingKern.Categories.GROCERIES, withNewDraft.drafts.single().category)
+    }
+
+    @Test
+    fun `JSON-Import akzeptiert v1-Altsicherung aus 0312 und v2-Sicherung mit Buchungen`() = runTest {
+        val v1Json = """
+            {
+              "formatVersion": 1,
+              "settings": {
+                "monthlyIncomeCents": 280000,
+                "salaryDay": 25,
+                "homeTimeZone": "Europe/Berlin",
+                "createdAt": 1700000000000
+              },
+              "accounts": [
+                {
+                  "id": "acc-v1",
+                  "name": "Giro v1",
+                  "kind": "bank",
+                  "order": 1,
+                  "active": true
+                }
+              ],
+              "accountBalances": [
+                {
+                  "accountId": "acc-v1",
+                  "day": "2026-08-08",
+                  "balanceCents": 95000,
+                  "recordedAt": 1700000000000
+                }
+              ],
+              "pockets": [],
+              "pocketBalances": [],
+              "budgetItems": [],
+              "debts": [],
+              "debtBalances": [],
+              "householdMembers": []
+            }
+        """.trimIndent()
+
+        val v1Result = repo.importJson(v1Json)
+        assertTrue(v1Result is EditResult.Success)
+        val overviewAfterV1 = (repo.overview(today).first() as ViewState.Data).model
+        assertEquals(95_000L, overviewAfterV1.accountsTotal.value)
+        assertEquals(ViewState.Empty, repo.spending(YearMonth.from(today), today).first())
+
+        // Jetzt v2-Buchung & Regel speichern, exportieren, loeschen, re-importieren
+        val savedId = (
+            repo.saveTransaction(
+                TransactionInputRequest(
+                    amountCents = 2_490L,
+                    direction = TransactionDirection.EXPENSE,
+                    merchant = "Biomarkt",
+                    category = SpendingKern.Categories.GROCERIES,
+                    day = today,
+                    saveMerchantRule = true,
+                ),
+            ) as EditResult.Success
+            ).value
+        val v2Export = (repo.exportJson() as EditResult.Success).value
+        repo.clearAllData()
+        assertEquals(ViewState.Empty, repo.spending(YearMonth.from(today), today).first())
+
+        val v2Import = repo.importJson(v2Export)
+        assertTrue(v2Import is EditResult.Success)
+        val spendingAfterV2 = (repo.spending(YearMonth.from(today), today).first() as ViewState.Data).model
+        assertEquals(2_490L, spendingAfterV2.confirmedExpensesCents)
+        assertEquals(savedId, spendingAfterV2.transactions.single().id)
+        assertEquals(1, repo.records().first().merchantRules.size)
+        assertEquals(TransactionStatus.CONFIRMED, spendingAfterV2.transactions.single().status)
     }
 }
