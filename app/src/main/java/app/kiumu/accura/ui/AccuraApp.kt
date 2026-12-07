@@ -1,5 +1,7 @@
 package app.kiumu.accura.ui
 
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +33,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +60,8 @@ import app.kiumu.accura.data.model.TransactionStatus
 import app.kiumu.accura.data.model.TransactionView
 import app.kiumu.accura.data.todayFlow
 import app.kiumu.accura.nextWithData
+import app.kiumu.accura.security.AppLockController
+import app.kiumu.accura.security.BiometricUnlockLauncher
 import app.kiumu.accura.ui.anmeldung.SignInScreen
 import app.kiumu.accura.ui.anmeldung.SignInStep
 import app.kiumu.accura.ui.anmeldung.SignInViewModel
@@ -85,6 +91,7 @@ import app.kiumu.accura.ui.screens.HinweiseScreen
 import app.kiumu.accura.ui.screens.PocketEditSheet
 import app.kiumu.accura.ui.screens.OverviewScreen
 import app.kiumu.accura.ui.screens.SettingsEditSheet
+import app.kiumu.accura.ui.screens.SperrScreen
 import app.kiumu.accura.ui.screens.StaendeScreen
 import app.kiumu.accura.ui.screens.TransactionEditSheet
 import app.kiumu.accura.ui.screens.UpcomingScreen
@@ -120,14 +127,68 @@ fun AccuraApp(
 ) {
     AccuraTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            val session by graph.auth.session.collectAsStateWithLifecycle()
-            when (session) {
-                Session.Loading -> Laden()
-                Session.SignedOut -> SessionScope { SignInRoute(graph) }
-                Session.SignedIn -> SessionScope { MainScaffold(graph) }
+            val appLock = graph.appLock
+            val lockState = appLock?.state?.collectAsStateWithLifecycle()?.value
+            if (appLock != null && lockState?.locked == true) {
+                AppLockGate(appLock = appLock)
+            } else {
+                val session by graph.auth.session.collectAsStateWithLifecycle()
+                when (session) {
+                    Session.Loading -> Laden()
+                    Session.SignedOut -> SessionScope { SignInRoute(graph) }
+                    Session.SignedIn -> SessionScope { MainScaffold(graph) }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun AppLockGate(appLock: AppLockController) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
+    val promptTitle = stringResource(R.string.lock_prompt_title)
+    val promptSubtitle = stringResource(R.string.lock_prompt_subtitle)
+    val cancelledText = stringResource(R.string.lock_error_cancelled)
+    val failedText = stringResource(R.string.lock_error_failed)
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val triggerUnlock: () -> Unit = {
+        errorMessage = null
+        if (activity != null) {
+            BiometricUnlockLauncher.prompt(
+                activity = activity,
+                title = promptTitle,
+                subtitle = promptSubtitle,
+                onSuccess = {
+                    errorMessage = null
+                    appLock.onUnlockSucceeded()
+                },
+                onFailure = { cancelled ->
+                    errorMessage = if (cancelled) cancelledText else failedText
+                },
+            )
+        } else {
+            errorMessage = failedText
+        }
+    }
+
+    LaunchedEffect(activity) {
+        if (activity != null) {
+            triggerUnlock()
+        }
+    }
+
+    SperrScreen(
+        onUnlock = triggerUnlock,
+        errorMessage = errorMessage,
+    )
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 @Composable
@@ -498,6 +559,8 @@ private fun MainScaffold(graph: AppGraph) {
                     onOpenDebug = { navigateTo(DebugRoute) },
                     onShowMessage = showMessage,
                     revolutReader = graph.revolutReader,
+                    appLock = graph.appLock,
+                    dataAgeReminder = graph.dataAgeReminder,
                 )
             }
             composable(DebugRoute) {

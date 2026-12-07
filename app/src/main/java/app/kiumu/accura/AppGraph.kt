@@ -3,7 +3,9 @@ package app.kiumu.accura
 import android.content.Context
 import app.kiumu.accura.auth.AuthGateway
 import app.kiumu.accura.data.FinanceRepository
+import app.kiumu.accura.reminder.DataAgeReminderController
 import app.kiumu.accura.revolut.RevolutReaderController
+import app.kiumu.accura.security.AppLockController
 import java.time.Clock
 import java.time.ZoneId
 import kotlinx.coroutines.flow.StateFlow
@@ -42,5 +44,7 @@ class AppGraph(
     val debugTools: DebugTools? = null,
     val requireSecureWindow: Boolean = false,
     val revolutReader: RevolutReaderController? = null,
+    val appLock: AppLockController? = null,
+    val dataAgeReminder: DataAgeReminderController? = null,
 )
 
