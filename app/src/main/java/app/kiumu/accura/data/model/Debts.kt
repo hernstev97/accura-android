@@ -51,11 +51,13 @@ data class NextPayment(val day: CalendarDay, val cents: Long)
 data class Payoff(
     val balanceCents: Long,
     val feeCapCents: Long,
-    /** Ablösesumme als Obergrenze. */
+    /** Ablösesumme als Obergrenze (Restschuld + aufgelaufene Zinsen + Entschädigung). */
     val maxCents: Long,
     val feeBps: Int,
     val source: PayoffSource,
     val cappedByRemainingInterest: Boolean,
+    /** Seit letzter Rate aufgelaufene Zinsen (Audit 20.10.). */
+    val accruedInterestCents: Long = 0L,
 )
 
 /** Abweichung des Plans vom zuletzt eingetragenen Bankstand. */

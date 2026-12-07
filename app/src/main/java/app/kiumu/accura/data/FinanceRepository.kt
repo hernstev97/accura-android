@@ -1,24 +1,91 @@
 package app.kiumu.accura.data
 
 import app.kiumu.accura.data.model.BudgetModel
+import app.kiumu.accura.data.model.DebtScheduleModel
 import app.kiumu.accura.data.model.DebtsModel
+import app.kiumu.accura.data.model.EditableAccount
+import app.kiumu.accura.data.model.EditableBudgetItem
+import app.kiumu.accura.data.model.EditableDebt
+import app.kiumu.accura.data.model.EditableHouseholdMember
+import app.kiumu.accura.data.model.EditablePocket
+import app.kiumu.accura.data.model.EditableRecords
+import app.kiumu.accura.data.model.HintsModel
 import app.kiumu.accura.data.model.OverviewModel
 import app.kiumu.accura.data.model.UpcomingModel
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
- * Die einzige Stelle, an der die App Finanzdaten bekommt. Hinter dieser Schnittstelle sitzt später
- * der Convex-Client mit dem Clerk-Token; der Rest der App kennt weder Client noch Token.
+ * Die einzige Stelle, an der die App Finanzdaten bekommt und ändert. Im lokalen Modus steckt
+ * dahinter die Room-Datenbank mit dem lokalen Rechenkern; später können hier Convex und ein
+ * MCP-Backend ohne Umbau der Oberfläche andocken.
  *
- * Jede Abfrage bekommt den heutigen Kalendertag in Stevens Zeitzone, weil Convex Abfragen
- * zwischenspeichert und der Server keine Uhr benutzt. Der Fluss liefert fortlaufend den aktuellen
- * Zustand (Convex-Abfragen sind Live-Abfragen). Er schließt nie mit einer Ausnahme ab, Fehler sind
- * [ViewState.Error].
+ * Jede Abfrage bekommt den heutigen Kalendertag in Stevens Zeitzone. Die Flüsse schließen nie mit
+ * einer Ausnahme ab, Fehler sind [ViewState.Error].
  */
 interface FinanceRepository {
     fun overview(today: LocalDate): Flow<ViewState<OverviewModel>>
     fun budget(today: LocalDate): Flow<ViewState<BudgetModel>>
     fun debts(today: LocalDate): Flow<ViewState<DebtsModel>>
     fun upcoming(today: LocalDate): Flow<ViewState<UpcomingModel>>
+    fun hints(today: LocalDate): Flow<ViewState<HintsModel>>
+    fun debtSchedule(debtId: String, today: LocalDate): Flow<ViewState<DebtScheduleModel?>>
+    fun records(): Flow<EditableRecords>
+
+    suspend fun updateSettings(request: UpdateSettingsRequest): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun saveAccount(request: AccountInputRequest): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setAccountActive(id: String, active: Boolean, expected: EditableAccount? = null): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun savePocket(request: PocketInputRequest): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setPocketActive(id: String, active: Boolean, expected: EditablePocket? = null): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun saveBudgetItem(request: BudgetItemInputRequest): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setBudgetItemActive(id: String, active: Boolean, expected: EditableBudgetItem? = null): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun saveDebt(request: DebtInputRequest): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setDebtActive(id: String, active: Boolean, expected: EditableDebt? = null): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun saveHouseholdMember(request: HouseholdMemberInputRequest): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setHouseholdMemberActive(
+        id: String,
+        active: Boolean,
+        expected: EditableHouseholdMember? = null,
+    ): EditResult<Unit> = EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun recordStands(request: RecordStandsRequest): EditResult<StandRecordSummary> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun setHintWaived(budgetItemId: String, waived: Boolean, expectedFingerprint: String? = null): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun exportJson(): EditResult<String> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun importJson(json: String): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun loadSampleData(today: LocalDate): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
+
+    suspend fun clearAllData(): EditResult<Unit> =
+        EditResult.Failure(EditErrorCode.NOT_CONNECTED)
 }
+
+internal fun <T> Flow<T>.emptyWhenNotConnected(): Flow<ViewState<T>> = flowOf(ViewState.Error(ErrorKind.NOT_CONNECTED))

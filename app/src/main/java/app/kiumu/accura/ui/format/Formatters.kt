@@ -53,9 +53,6 @@ fun formatBps(bps: Int): String {
 /** Ganze Prozent, wie das Backend sie liefert: 72 → `72 %`, −90 mit Minuszeichen. Die App rundet nicht selbst. */
 fun formatPercent(percent: Int): String = if (percent < 0) "$MINUS${-percent}$NBSP%" else "$percent$NBSP%"
 
-/** Ganze Prozent aus Basispunkten, für einzeln gerundete Anteile: 7166 → `72 %`, 7150 → `72 %`. */
-fun formatWholePercent(bps: Int): String = "${(bps + 50) / 100}$NBSP%"
-
 /**
  * Monate mal 100 → `5,6`, abgeschnitten (nicht gerundet) auf eine Nachkommastelle, negativ mit
  * Minuszeichen (`−0,1`). Das Wort „Monate“ setzt die Oberfläche.

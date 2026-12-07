@@ -59,7 +59,6 @@
     <string name="how_calculated">So gerechnet</string>
     <string name="how_calculated_action">Rechenweg ein- oder ausblenden</string>
     <string name="how_calculated_open">Einzelheiten und Rechenweg öffnen</string>
-    <string name="chip_no_history">Kein Verlauf</string>
     <string name="chip_oldest_today">Alle Stände von heute</string>
     <string name="chip_oldest_from">Ältester Stand vom %1$s</string>
     <string name="today">heute</string>
@@ -99,6 +98,7 @@
     <string name="overview_income_note">Aufteilung von %1$s Einkommen im Monat, wie geplant.</string>
     <string name="overview_ring_description">Aufteilung deines Einkommens von %1$s: %2$s</string>
     <string name="ring_center_free">frei</string>
+    <string name="ring_center_overdrawn">überplant</string>
     <string name="action_update_stands">Stände aktualisieren</string>
     <string name="overview_empty_action">Erste Stände eintragen</string>
     <string name="tile_available_now">Jetzt verfügbar</string>

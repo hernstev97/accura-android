@@ -6,7 +6,10 @@ import app.kiumu.accura.data.FinanceJson
 import app.kiumu.accura.data.FinanceRepository
 import app.kiumu.accura.data.ViewState
 import app.kiumu.accura.data.model.BudgetModel
+import app.kiumu.accura.data.model.DebtScheduleModel
 import app.kiumu.accura.data.model.DebtsModel
+import app.kiumu.accura.data.model.EditableRecords
+import app.kiumu.accura.data.model.HintsModel
 import app.kiumu.accura.data.model.OverviewModel
 import app.kiumu.accura.data.model.UpcomingModel
 import app.kiumu.accura.data.toViewState
@@ -15,6 +18,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
@@ -36,6 +40,16 @@ class FakeFinanceRepository(
     override fun budget(today: LocalDate) = view("budget", BudgetModel.serializer()) { it.toViewState() }
     override fun debts(today: LocalDate) = view("debts", DebtsModel.serializer()) { it.toViewState() }
     override fun upcoming(today: LocalDate) = view("upcoming", UpcomingModel.serializer()) { it.toViewState() }
+    override fun hints(today: LocalDate): Flow<ViewState<HintsModel>> =
+        scenario.transformLatest { current ->
+            when (current) {
+                DebugScenario.LADEN -> emit(ViewState.Loading)
+                DebugScenario.FEHLER -> emit(ViewState.Error(ErrorKind.SERVER))
+                else -> emit(ViewState.Data(HintsModel(today, emptyList())))
+            }
+        }
+    override fun debtSchedule(debtId: String, today: LocalDate): Flow<ViewState<DebtScheduleModel?>> = flowOf(ViewState.Data(null))
+    override fun records(): Flow<EditableRecords> = flowOf(EditableRecords())
 
     private fun <T> view(
         name: String,

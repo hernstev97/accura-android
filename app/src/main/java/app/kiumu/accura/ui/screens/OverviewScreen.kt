@@ -64,6 +64,7 @@ import app.kiumu.accura.ui.katalog.WalletIcon
 import app.kiumu.accura.ui.katalog.WertKachel
 import app.kiumu.accura.ui.katalog.colors
 import app.kiumu.accura.ui.katalog.kachelZusatz
+import app.kiumu.accura.ui.theme.AccuraTheme
 import app.kiumu.accura.ui.theme.Raster
 import java.time.LocalDate
 import java.time.YearMonth
@@ -153,6 +154,7 @@ private fun AlteStaendeHinweis(model: OverviewModel) {
 @Composable
 private fun EinkommensAufteilung(split: IncomeSplit) {
     val frei = split.parts.firstOrNull { it.key == IncomePartKey.FREE }
+    val ueberplant = (frei?.cents ?: 0L) < 0L
     val anteile = split.parts.map { part -> part.anzeige() }
     val ring: @Composable (Modifier) -> Unit = { mod ->
         Ring(
@@ -164,8 +166,19 @@ private fun EinkommensAufteilung(split: IncomeSplit) {
             ),
             modifier = mod,
         ) {
-            frei?.sharePercent?.let { BetragGross(formatPercent(it), style = MaterialTheme.typography.headlineMedium) }
-            Text(stringResource(R.string.ring_center_free), style = MaterialTheme.typography.labelLarge)
+            val mitteFarbe = if (ueberplant) AccuraTheme.colors.attention.accent else MaterialTheme.colorScheme.onSurface
+            frei?.sharePercent?.let {
+                BetragGross(
+                    formatPercent(it.coerceAtLeast(-999)),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = mitteFarbe,
+                )
+            }
+            Text(
+                stringResource(if (ueberplant) R.string.ring_center_overdrawn else R.string.ring_center_free),
+                style = MaterialTheme.typography.labelLarge,
+                color = mitteFarbe,
+            )
         }
     }
     val pillen: @Composable (Modifier) -> Unit = { mod ->
@@ -176,7 +189,7 @@ private fun EinkommensAufteilung(split: IncomeSplit) {
                     anteil = a.prozent,
                     cents = a.part.cents,
                     tone = a.tone,
-                    fuellung = (a.part.sharePercent ?: 0) / 100f,
+                    fuellung = ((a.part.sharePercent ?: 0) / 100f).coerceIn(0f, 1f),
                 )
             }
         }

@@ -29,7 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -111,9 +110,8 @@ fun Kachel(
 }
 
 /**
- * Wert-Kachel nach dem Raster „Die wichtigsten Messwerte“: Name, Wert groß, ein Satz dazu, darunter
- * der Platz für einen kleinen Verlauf. Verläufe gibt es erst mit mehreren Ständen; bis dahin steht dort
- * ehrlich „Noch kein Verlauf“. Ist der Wert alt oder nicht berechenbar, steht das als Chip daneben.
+ * Wert-Kachel nach dem Raster „Die wichtigsten Messwerte“: Name, Wert groß, ein Satz dazu.
+ * Ist der Wert alt oder nicht berechenbar, steht das als Chip darunter.
  * Ein Tipp öffnet das Blatt mit Datenalter, Art und „So gerechnet“.
  */
 @Composable
@@ -153,19 +151,18 @@ fun WertKachel(
             )
         }
         supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = zusatz) }
-        Spacer(Modifier.weight(1f))
-        FlowRow(
-            modifier = Modifier.padding(top = Raster.Eng),
-            horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
-            verticalArrangement = Arrangement.spacedBy(Raster.Eng),
-        ) {
-            when (metric.status) {
-                MetricStatus.UNAVAILABLE -> NichtBerechenbarChip()
-                MetricStatus.STALE -> {
-                    DatenalterChip(metric, today)
-                    KeinVerlaufChip()
+        if (metric.status != MetricStatus.OK) {
+            Spacer(Modifier.weight(1f))
+            FlowRow(
+                modifier = Modifier.padding(top = Raster.Eng),
+                horizontalArrangement = Arrangement.spacedBy(Raster.Eng),
+                verticalArrangement = Arrangement.spacedBy(Raster.Eng),
+            ) {
+                when (metric.status) {
+                    MetricStatus.UNAVAILABLE -> NichtBerechenbarChip()
+                    MetricStatus.STALE -> DatenalterChip(metric, today)
+                    MetricStatus.OK -> Unit
                 }
-                MetricStatus.OK -> KeinVerlaufChip()
             }
         }
     }
@@ -176,24 +173,6 @@ fun WertKachel(
 @Composable
 fun RollenPunkt(tone: Tone, modifier: Modifier = Modifier) {
     Box(modifier = modifier.size(10.dp).clip(CircleShape).background(tone.colors().accent))
-}
-
-/**
- * Platzhalter für einen Verlauf, nach dem Chip „Keine Daten“ aus Google Health: leise gefüllt, ohne
- * Rand. Steht, solange es nur einen Stand gibt; accura erfindet keine Linie.
- */
-@Composable
-fun KeinVerlaufChip(modifier: Modifier = Modifier) {
-    val farbe = LocalContentColor.current
-    Text(
-        text = stringResource(R.string.chip_no_history),
-        style = MaterialTheme.typography.labelMedium,
-        color = farbe,
-        modifier = modifier
-            .clip(CircleShape)
-            .background(farbe.copy(alpha = 0.08f))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    )
 }
 
 /**

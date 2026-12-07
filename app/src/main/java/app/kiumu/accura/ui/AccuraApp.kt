@@ -10,15 +10,12 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -33,9 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -58,7 +53,9 @@ import kotlinx.coroutines.launch
 import app.kiumu.accura.ui.anmeldung.SignInScreen
 import app.kiumu.accura.ui.anmeldung.SignInStep
 import app.kiumu.accura.ui.anmeldung.SignInViewModel
+import app.kiumu.accura.ui.katalog.AccuraNavigationsleiste
 import app.kiumu.accura.ui.katalog.Laden
+import app.kiumu.accura.ui.katalog.NavigationsZiel
 import app.kiumu.accura.ui.katalog.SwapIcon
 import app.kiumu.accura.nextWithData
 import app.kiumu.accura.ui.navigation.Destination
@@ -94,8 +91,6 @@ fun AccuraApp(
         }
     }
 }
-
-private const val NavBarMaxFontScale = 1.3f
 
 @Composable
 private fun SignInRoute(graph: AppGraph) {
@@ -145,7 +140,7 @@ private fun SessionScope(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScaffold(graph: AppGraph) {
     val navController = rememberNavController()
@@ -223,14 +218,12 @@ private fun MainScaffold(graph: AppGraph) {
         },
         bottomBar = {
             if (current != null) {
-                // Vier Beschriftungen in einer Zeile brechen bei 200 % mitten im Wort. Die Leiste skaliert
-                // deshalb nur bis 130 %; alle Namen bleiben ganz lesbar, der Inhalt skaliert voll.
-                val density = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NavBarMaxFontScale))) {
-                  ShortNavigationBar {
-                    Destination.entries.forEach { destination ->
-                        ShortNavigationBarItem(
+                AccuraNavigationsleiste(
+                    ziele = Destination.entries.map { destination ->
+                        NavigationsZiel(
                             selected = destination == current,
+                            label = stringResource(destination.label),
+                            icon = destination.icon,
                             onClick = {
                                 navController.navigate(destination.route) {
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -238,12 +231,9 @@ private fun MainScaffold(graph: AppGraph) {
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(stringResource(destination.label), maxLines = 1, softWrap = false) },
                         )
-                    }
-                  }
-                }
+                    },
+                )
             }
         },
     ) { padding ->
