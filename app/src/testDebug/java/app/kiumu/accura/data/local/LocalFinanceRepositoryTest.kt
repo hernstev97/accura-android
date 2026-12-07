@@ -40,7 +40,7 @@ class LocalFinanceRepositoryTest {
     @Before
     fun setUp() {
         db = AccuraDatabase.inMemory(RuntimeEnvironment.getApplication())
-        repo = LocalFinanceRepository(db, clock)
+        repo = LocalFinanceRepository(db, clock, allowSampleData = true)
     }
 
     @After
@@ -84,9 +84,10 @@ class LocalFinanceRepositoryTest {
         assertTrue(atomicFail is EditResult.Failure)
         assertEquals(null, repo.records().first().accounts.first().stand)
 
+        val yesterday = today.minusDays(1)
         val atomicOk = repo.recordStands(
             RecordStandsRequest(
-                day = today,
+                day = yesterday,
                 accounts = listOf(AccountStandEntry(accId, balanceCents = 100_000L)),
                 pockets = listOf(AccountStandEntry(pocketId, balanceCents = 10_000L)),
             ),
@@ -94,16 +95,28 @@ class LocalFinanceRepositoryTest {
         assertTrue(atomicOk is EditResult.Success)
         assertEquals(100_000L, repo.records().first().accounts.first().stand?.balanceCents)
 
-        // Unveraendert am naechsten Tag uebernimmt den Betrag mit neuem Datum.
-        val tomorrow = today.plusDays(1)
+        // Unveraendert am heutigen Tag uebernimmt den Betrag von gestern mit neuem Datum.
         val unchangedOk = repo.recordStands(
             RecordStandsRequest(
-                day = tomorrow,
+                day = today,
                 accounts = listOf(AccountStandEntry(accId, unchanged = true)),
             ),
         )
         assertTrue(unchangedOk is EditResult.Success)
-        assertEquals(tomorrow, repo.records().first().accounts.first().stand?.day)
+        assertEquals(today, repo.records().first().accounts.first().stand?.day)
+        assertEquals(100_000L, repo.records().first().accounts.first().stand?.balanceCents)
+
+        // Zukunftsdatum wird abgelehnt.
+        val futureFail = repo.recordStands(
+            RecordStandsRequest(
+                day = today.plusDays(1),
+                accounts = listOf(AccountStandEntry(accId, balanceCents = 101_000L)),
+            ),
+        )
+        assertTrue(futureFail is EditResult.Failure)
+        assertEquals(EditErrorCode.INVALID_ARGUMENT, (futureFail as EditResult.Failure).code)
+        assertEquals("day", futureFail.field)
+        assertEquals(today, repo.records().first().accounts.first().stand?.day)
         assertEquals(100_000L, repo.records().first().accounts.first().stand?.balanceCents)
     }
 
@@ -170,5 +183,19 @@ class LocalFinanceRepositoryTest {
         assertTrue(imported is EditResult.Success)
         val debts = (repo.debts(today).first() as ViewState.Data).model
         assertTrue(debts.debts.any { it.lender == "Testbank" })
+    }
+
+    @Test
+    fun `Release-Modus sperrt Beispieldaten und kaputter Import liefert saubere deutsche Meldung`() = runTest {
+        val releaseRepo = LocalFinanceRepository(db, clock, allowSampleData = false)
+        val denied = releaseRepo.loadSampleData(today)
+        assertTrue(denied is EditResult.Failure)
+        assertEquals(ViewState.Empty, releaseRepo.overview(today).first())
+
+        val badJson = releaseRepo.importJson("{not valid json: [1,2")
+        assertTrue(badJson is EditResult.Failure)
+        val msg = (badJson as EditResult.Failure).message.orEmpty()
+        assertTrue(msg.contains("Sicherungsdatei"))
+        assertTrue(!msg.contains("Expected") && !msg.contains("JSON"))
     }
 }

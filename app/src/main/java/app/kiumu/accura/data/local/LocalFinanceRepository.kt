@@ -8,6 +8,7 @@ import app.kiumu.accura.data.ConflictItem
 import app.kiumu.accura.data.DebtInputRequest
 import app.kiumu.accura.data.EditErrorCode
 import app.kiumu.accura.data.EditResult
+import app.kiumu.accura.data.ErrorKind
 import app.kiumu.accura.data.FinanceRepository
 import app.kiumu.accura.data.HouseholdMemberInputRequest
 import app.kiumu.accura.data.PocketInputRequest
@@ -67,12 +68,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class LocalFinanceRepository(
     private val db: AccuraDatabase,
     private val clock: Clock = Clock.system(StevenZone),
+    private val allowSampleData: Boolean = false,
 ) : FinanceRepository {
 
     private val dao = db.dao()
@@ -211,21 +214,28 @@ class LocalFinanceRepository(
 
     override fun overview(today: LocalDate): Flow<ViewState<OverviewModel>> =
         tablesFlow.map { ViewsKern.buildOverview(toFinanceInput(it, today)).toViewState() }
+            .catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
     override fun budget(today: LocalDate): Flow<ViewState<BudgetModel>> =
         tablesFlow.map { ViewsKern.buildBudget(toFinanceInput(it, today)).toViewState() }
+            .catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
     override fun debts(today: LocalDate): Flow<ViewState<DebtsModel>> =
         tablesFlow.map { ViewsKern.buildDebts(toFinanceInput(it, today)).toViewState() }
+            .catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
     override fun upcoming(today: LocalDate): Flow<ViewState<UpcomingModel>> =
         tablesFlow.map { ViewsKern.buildUpcoming(toFinanceInput(it, today)).toViewState() }
+            .catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
     override fun hints(today: LocalDate): Flow<ViewState<HintsModel>> =
-        tablesFlow.map { ViewState.Data(ViewsKern.buildHints(toFinanceInput(it, today))) }
+        tablesFlow.map<SnapshotTables, ViewState<HintsModel>> { ViewState.Data(ViewsKern.buildHints(toFinanceInput(it, today))) }
+            .catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
     override fun debtSchedule(debtId: String, today: LocalDate): Flow<ViewState<DebtScheduleModel?>> =
-        tablesFlow.map { ViewState.Data(ViewsKern.buildDebtSchedule(toFinanceInput(it, today), debtId)) }
+        tablesFlow.map<SnapshotTables, ViewState<DebtScheduleModel?>> {
+            ViewState.Data(ViewsKern.buildDebtSchedule(toFinanceInput(it, today), debtId))
+        }.catch { emit(ViewState.Error(ErrorKind.UNREADABLE)) }
 
     override fun records(): Flow<EditableRecords> =
         tablesFlow.map { tables ->
@@ -660,6 +670,10 @@ class LocalFinanceRepository(
      * Entweder alle Einträge sind gültig und konfliktfrei, oder nichts wird geschrieben.
      */
     override suspend fun recordStands(request: RecordStandsRequest): EditResult<StandRecordSummary> {
+        val currentToday = Instant.ofEpochMilli(clock.millis()).atZone(StevenZone).toLocalDate()
+        if (request.day.isAfter(currentToday)) {
+            return EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, "day", "Das Datum darf nicht in der Zukunft liegen.")
+        }
         if (request.accounts.size > 100 || request.pockets.size > 100 || request.debts.size > 100) {
             return EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, message = "Höchstens 100 Stände je Bereich.")
         }
@@ -831,77 +845,79 @@ class LocalFinanceRepository(
     }
 
     override suspend fun exportJson(): EditResult<String> = runCatching {
-        val settings = dao.getSettings()
-        val accounts = dao.getAccounts()
-        val accountBalances = dao.getAccountBalances()
-        val pockets = dao.getPockets()
-        val pocketBalances = dao.getPocketBalances()
-        val budgetItems = dao.getBudgetItems()
-        val debts = dao.getDebts()
-        val debtBalances = dao.getDebtBalances()
-        val members = dao.getHouseholdMembers()
+        val snapshot = db.withTransaction {
+            val settings = dao.getSettings()
+            val accounts = dao.getAccounts()
+            val accountBalances = dao.getAccountBalances()
+            val pockets = dao.getPockets()
+            val pocketBalances = dao.getPocketBalances()
+            val budgetItems = dao.getBudgetItems()
+            val debts = dao.getDebts()
+            val debtBalances = dao.getDebtBalances()
+            val members = dao.getHouseholdMembers()
 
-        val snapshot = ExportSnapshot(
-            formatVersion = EXPORT_FORMAT_VERSION,
-            settings = settings?.let {
-                ExportSettings(
-                    monthlyIncomeCents = it.monthlyIncomeCents,
-                    salaryDay = it.salaryDay,
-                    homeTimeZone = it.homeTimeZone,
-                    createdAt = it.createdAtEpochMs,
-                )
-            },
-            accounts = accounts.map { ExportAccount(it.id, it.name, wireAccountKind(it.kind), it.sortOrder, it.active) },
-            accountBalances = accountBalances.map {
-                ExportAccountBalance(it.accountId, LocalDate.parse(it.day), it.balanceCents, it.recordedAtEpochMs)
-            },
-            pockets = pockets.map { ExportPocket(it.id, it.accountId, it.name, it.sortOrder, it.active) },
-            pocketBalances = pocketBalances.map {
-                ExportPocketBalance(it.pocketId, LocalDate.parse(it.day), it.balanceCents, it.recordedAtEpochMs)
-            },
-            budgetItems = budgetItems.map {
-                ExportBudgetItem(
-                    id = it.id,
-                    label = it.label,
-                    monthlyAmountCents = it.monthlyAmountCents,
-                    necessity = wireNecessity(it.necessity),
-                    kind = wireBudgetKind(it.kind),
-                    category = it.category,
-                    dueDay = it.dueDay,
-                    contractType = it.contractType,
-                    contractEndDay = it.contractEndDay,
-                    noticePeriodDays = it.noticePeriodDays,
-                    noticePeriodMonths = it.noticePeriodMonths,
-                    note = it.note,
-                    waivedHintAt = it.waivedHintAtEpochMs,
-                    waivedHintFingerprint = it.waivedHintFingerprint,
-                    order = it.sortOrder,
-                    active = it.active,
-                )
-            },
-            debts = debts.map {
-                ExportDebt(
-                    id = it.id,
-                    lender = it.lender,
-                    kind = wireDebtKind(it.kind),
-                    principalCents = it.principalCents,
-                    nominalRateBps = it.nominalRateBps,
-                    effectiveRateBps = it.effectiveRateBps,
-                    monthlyPaymentCents = it.monthlyPaymentCents,
-                    firstPaymentDay = LocalDate.parse(it.firstPaymentDay),
-                    paymentCount = it.paymentCount,
-                    finalPaymentCents = it.finalPaymentCents,
-                    specialRepaymentYearlyCents = it.specialRepaymentYearlyCents,
-                    note = it.note,
-                    order = it.sortOrder,
-                    active = it.active,
-                )
-            },
-            debtBalances = debtBalances.map {
-                ExportDebtBalance(it.debtId, LocalDate.parse(it.day), it.balanceCents, it.payoffQuoteCents, it.recordedAtEpochMs)
-            },
-            householdMembers = members.map { ExportHouseholdMember(it.id, it.label, it.dailyKcal, it.active) },
-        )
+            ExportSnapshot(
+                formatVersion = EXPORT_FORMAT_VERSION,
+                settings = settings?.let {
+                    ExportSettings(
+                        monthlyIncomeCents = it.monthlyIncomeCents,
+                        salaryDay = it.salaryDay,
+                        homeTimeZone = it.homeTimeZone,
+                        createdAt = it.createdAtEpochMs,
+                    )
+                },
+                accounts = accounts.map { ExportAccount(it.id, it.name, wireAccountKind(it.kind), it.sortOrder, it.active) },
+                accountBalances = accountBalances.map {
+                    ExportAccountBalance(it.accountId, LocalDate.parse(it.day), it.balanceCents, it.recordedAtEpochMs)
+                },
+                pockets = pockets.map { ExportPocket(it.id, it.accountId, it.name, it.sortOrder, it.active) },
+                pocketBalances = pocketBalances.map {
+                    ExportPocketBalance(it.pocketId, LocalDate.parse(it.day), it.balanceCents, it.recordedAtEpochMs)
+                },
+                budgetItems = budgetItems.map {
+                    ExportBudgetItem(
+                        id = it.id,
+                        label = it.label,
+                        monthlyAmountCents = it.monthlyAmountCents,
+                        necessity = wireNecessity(it.necessity),
+                        kind = wireBudgetKind(it.kind),
+                        category = it.category,
+                        dueDay = it.dueDay,
+                        contractType = it.contractType,
+                        contractEndDay = it.contractEndDay,
+                        noticePeriodDays = it.noticePeriodDays,
+                        noticePeriodMonths = it.noticePeriodMonths,
+                        note = it.note,
+                        waivedHintAt = it.waivedHintAtEpochMs,
+                        waivedHintFingerprint = it.waivedHintFingerprint,
+                        order = it.sortOrder,
+                        active = it.active,
+                    )
+                },
+                debts = debts.map {
+                    ExportDebt(
+                        id = it.id,
+                        lender = it.lender,
+                        kind = wireDebtKind(it.kind),
+                        principalCents = it.principalCents,
+                        nominalRateBps = it.nominalRateBps,
+                        effectiveRateBps = it.effectiveRateBps,
+                        monthlyPaymentCents = it.monthlyPaymentCents,
+                        firstPaymentDay = LocalDate.parse(it.firstPaymentDay),
+                        paymentCount = it.paymentCount,
+                        finalPaymentCents = it.finalPaymentCents,
+                        specialRepaymentYearlyCents = it.specialRepaymentYearlyCents,
+                        note = it.note,
+                        order = it.sortOrder,
+                        active = it.active,
+                    )
+                },
+                debtBalances = debtBalances.map {
+                    ExportDebtBalance(it.debtId, LocalDate.parse(it.day), it.balanceCents, it.payoffQuoteCents, it.recordedAtEpochMs)
+                },
+                householdMembers = members.map { ExportHouseholdMember(it.id, it.label, it.dailyKcal, it.active) },
+            )
+        }
         ExportCodec.encode(snapshot)
     }.fold(
         onSuccess = { EditResult.Success(it) },
@@ -910,10 +926,19 @@ class LocalFinanceRepository(
 
     override suspend fun importJson(json: String): EditResult<Unit> {
         val snapshot = ExportCodec.decode(json).getOrElse { error ->
-            return EditResult.Failure(
-                EditErrorCode.INVALID_ARGUMENT,
-                message = error.message ?: "Die Datei konnte nicht gelesen werden.",
-            )
+            return when (error) {
+                is Validation.ValidationException -> error.toFailure()
+                is ExportCodec.ParseException -> EditResult.Failure(
+                    EditErrorCode.INVALID_ARGUMENT,
+                    field = "file",
+                    message = "Die Sicherungsdatei ist beschädigt oder hat kein gültiges accura-Format.",
+                )
+                else -> EditResult.Failure(
+                    EditErrorCode.INVALID_ARGUMENT,
+                    field = "file",
+                    message = "Die Sicherungsdatei konnte nicht gelesen werden.",
+                )
+            }
         }
         return runCatching {
             dao.replaceAllData(
@@ -984,6 +1009,9 @@ class LocalFinanceRepository(
     }
 
     override suspend fun loadSampleData(today: LocalDate): EditResult<Unit> {
+        if (!allowSampleData) {
+            return EditResult.Failure(EditErrorCode.INVALID_ARGUMENT, message = "Beispieldaten sind im Release-Build deaktiviert.")
+        }
         val sample = Fixtures.liveSampleInput(today)
         val nowMs = clock.millis()
         val zone = StevenZone

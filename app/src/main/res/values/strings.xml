@@ -430,6 +430,48 @@
     <string name="settings_clear_confirm_text">Alle Konten, Stände, Budgetposten, Kredite und Einstellungen auf diesem Gerät werden entfernt.</string>
     <string name="settings_cleared">Datenbank zurückgesetzt.</string>
     <string name="settings_actions_section">Einrichtung &amp; Pflege</string>
+    <string name="settings_reset_section">Daten zurücksetzen</string>
+    <string name="settings_load_sample_confirm_title">Beispieldaten laden?</string>
+    <string name="settings_load_sample_confirm_text">Vorhandene lokale Daten werden vollständig durch anonyme Beispieldaten ersetzt.</string>
+
+    <!-- Fehlertexte & Vorlagen -->
+    <string name="error_save_failed">Speichern fehlgeschlagen.</string>
+    <string name="error_archive_failed">Archivieren fehlgeschlagen.</string>
+    <string name="error_stand_save_failed">Stand konnte nicht gespeichert werden.</string>
+    <string name="error_debt_stand_save_failed">Bankstand konnte nicht gespeichert werden.</string>
+    <string name="error_export_failed">Export fehlgeschlagen.</string>
+    <string name="error_export_open_failed">Datei konnte nicht geöffnet werden.</string>
+    <string name="error_import_failed">Import fehlgeschlagen.</string>
+    <string name="error_import_read_failed">Datei konnte nicht gelesen werden.</string>
+    <string name="error_import_invalid_file">Die Sicherungsdatei ist beschädigt oder hat kein gültiges accura-Format.</string>
+    <string name="household_daily_kcal">%1$d kcal</string>
+
+    <string name="category_housing">Wohnen</string>
+    <string name="category_groceries">Lebensmittel</string>
+    <string name="category_insurance">Versicherung</string>
+    <string name="category_mobility">Mobilität</string>
+    <string name="category_subscription">Abo</string>
+    <string name="category_contract">Vertrag</string>
+    <string name="category_leisure">Freizeit</string>
+    <string name="category_reserve">Rücklage</string>
+
+    <string name="template_account_checking">Girokonto</string>
+    <string name="template_account_savings">Tagesgeld</string>
+    <string name="template_account_cash">Bargeld</string>
+    <string name="template_pocket_housing">Wohnen</string>
+    <string name="template_pocket_travel">Reise</string>
+    <string name="template_pocket_gifts">Geschenke</string>
+    <string name="template_budget_rent">Miete inkl. Nebenkosten</string>
+    <string name="template_budget_electricity">Strom</string>
+    <string name="template_budget_groceries">Lebensmittel</string>
+    <string name="template_budget_mobility">Monatsticket oder Fahrtkosten</string>
+    <string name="template_budget_internet">Internet und Handy</string>
+    <string name="template_budget_liability">Haftpflichtversicherung</string>
+    <string name="template_budget_stream_video">Streamingdienst (Video)</string>
+    <string name="template_budget_stream_music">Streamingdienst (Musik)</string>
+    <string name="template_budget_fitness">Fitnessstudio</string>
+    <string name="template_budget_emergency">Notgroschen</string>
+    <string name="template_contract_streaming">Streaming</string>
 
     <plurals name="days_ago">
         <item quantity="one">vor %d Tag</item>

@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         HouseholdMemberEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class AccuraDatabase : RoomDatabase() {
     abstract fun dao(): AccuraDao

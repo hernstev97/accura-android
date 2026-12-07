@@ -218,8 +218,9 @@ object Amortization {
             )
         }
         val byPercent = Money.mulDivRound(balanceCents, feeBps.toLong(), 10_000L)
-        val capped = byPercent > remainingInterestCents
-        val feeCapCents = if (capped) remainingInterestCents else byPercent
+        val interestCapCents = (remainingInterestCents - accruedInterestCents).coerceAtLeast(0L)
+        val capped = byPercent > interestCapCents
+        val feeCapCents = if (capped) interestCapCents else byPercent
         return PayoffBound(
             balanceCents = balanceCents,
             accruedInterestCents = accruedInterestCents,

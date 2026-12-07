@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.FinanceRepository
@@ -98,12 +100,19 @@ fun VerwaltenScreen(
             onWahl = { filterTab = it },
         )
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(
+                    value = showArchived,
+                    role = Role.Switch,
+                    onValueChange = { showArchived = it },
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.manage_show_archived))
-            Switch(checked = showArchived, onCheckedChange = { showArchived = it })
+            Switch(checked = showArchived, onCheckedChange = null)
         }
 
         if (filterTab == 0 || filterTab == 1) {
@@ -251,7 +260,7 @@ fun VerwaltenScreen(
                         zeile {
                             ListenZeile(
                                 title = member.label,
-                                supporting = "${member.dailyKcal} kcal",
+                                supporting = stringResource(R.string.household_daily_kcal, member.dailyKcal),
                                 leading = { IconScheibe(HouseholdIcon, Tone.Reserve) },
                                 trailing = if (!member.active) { { Marke(stringResource(R.string.manage_archived_badge)) } } else null,
                                 innen = GruppenZeileInnen,

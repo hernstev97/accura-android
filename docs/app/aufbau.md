@@ -20,8 +20,8 @@ Paket `app.kiumu.accura` im Modul `app`. Es gibt ein einziges Gradle-Modul. Them
 | `ui/screens/` | Übersicht, Demnächst, Budget, Schulden (inkl. Tilgungsplan), Einspar-Hinweise (`HinweiseScreen`), „Stände aktualisieren“ (`StaendeScreen`), Verwalten (`VerwaltenScreen`), Ersterfassung (`ErsterfassungScreen`), Einstellungen/Sicherung (`EinstellungenScreen`), Editier-Blätter (`EditSheets`), Debug-Menü |
 | `ui/anmeldung/` | Anmeldeseite und ihr ViewModel (für spätere Clerk-Anbindung erhalten) |
 | `ui/navigation/` | die vier Hauptziele und die Pflege-/Hinweis-Routen |
-| `src/debug/` | `createAppGraph` mit `LocalAuthGateway` und `LocalFinanceRepository` sowie Debug-Werkzeugen (`Bausteinkatalog`) |
-| `src/release/` | `createAppGraph` im lokalen Modus (`LocalAuthGateway`, `LocalFinanceRepository`) |
+| `src/debug/` | `createAppGraph` mit `LocalAuthGateway` und `LocalFinanceRepository` (`allowSampleData = true`, `requireSecureWindow = false`) sowie Debug-Werkzeugen (`Bausteinkatalog`, anonyme Beispieldaten) |
+| `src/release/` | `createAppGraph` im lokalen Modus (`LocalAuthGateway`, `LocalFinanceRepository` mit `allowSampleData = false` und `requireSecureWindow = true` für `FLAG_SECURE`) |
 
 ## Verdrahtung
 
@@ -46,7 +46,7 @@ Farben: Dynamic Color als Grundstimmung (`dynamicLightColorScheme`/`dynamicDarkC
 - Beträge stehen einzeilig mit tabellarischen Ziffern und geschütztem Leerzeichen vor dem Euro-Zeichen. Die große Zahl schrumpft (`TextAutoSize`), statt abgeschnitten zu werden. Bei Schrift ab 130 % stehen Kennzahlen und Listenzeilen gestapelt.
 - Datenalter-Chip: Uhr, gestrichelter Rand und das Wort „Alt“ tragen die Aussage, nicht nur die Farbe. Der Platzhalter-Chip „Kein Verlauf“ entfällt auf Wert-Kacheln, bis echte Verläufe vorliegen.
 - Alle Texte stehen in `strings.xml`. Ausnahme: Beschriftungen und Beispieldaten des Bausteinkatalogs (nur Debug-Menü, nur Entwicklern sichtbar).
-- `allowBackup=false` und `data_extraction_rules.xml` schließen jede Cloud-Sicherung und Geräteübertragung von App-Daten aus. Für Backups gibt es einen expliziten JSON-Export und -Import über das Storage Access Framework.
+- `allowBackup=false` und `data_extraction_rules.xml` schließen jede Cloud-Sicherung und Geräteübertragung von App-Daten aus. Der Release-Build setzt zusätzlich `WindowManager.LayoutParams.FLAG_SECURE` (`requireSecureWindow = true` in `src/release/AppGraphFactory.kt`) und blendet Beispieldaten vollständig aus (`allowSampleData = false`). Für Backups gibt es einen expliziten, schema-validierten JSON-Export und -Import über das Storage Access Framework.
 
 ## Tests
 
@@ -67,6 +67,6 @@ Robolectric läuft mit Android 16 (API 36, `robolectric.properties`): Mit API 37
 
 - Clerk (`clerk-android-api`) und Convex-Client als optionale Synchronisation hinter `AuthGateway` und `FinanceRepository`, plus MCP-Anbindung.
 - Tägliche Ausgaben und Revolut-Benachrichtigungs-Mitleser (Folgeauftrag 0313).
-- Biometrische Sperre, `FLAG_SECURE` für Release und verschlüsselte Offline-Kopie (Phase 5).
+- Biometrische Sperre und verschlüsselte Offline-Kopie (Phase 5).
 - TalkBack-Durchgang von Hand auf dem echten Pixel-Gerät.
 - CI für die App (Lint, Tests, `verifyRoborazziDebug`).

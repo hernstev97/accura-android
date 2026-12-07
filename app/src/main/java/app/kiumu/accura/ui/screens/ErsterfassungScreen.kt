@@ -1,5 +1,6 @@
 package app.kiumu.accura.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,32 +54,36 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private data class BudgetTemplate(
-    val label: String,
+    @StringRes val labelRes: Int,
     val necessity: Necessity,
-    val category: String,
+    @StringRes val categoryRes: Int,
     val kind: BudgetKind,
-    val contractType: String? = null,
+    @StringRes val contractTypeRes: Int? = null,
 )
 
 private val accountTemplates = listOf(
-    "Girokonto" to AccountKind.BANK,
-    "Tagesgeld" to AccountKind.BANK,
-    "Bargeld" to AccountKind.CASH,
+    R.string.template_account_checking to AccountKind.BANK,
+    R.string.template_account_savings to AccountKind.BANK,
+    R.string.template_account_cash to AccountKind.CASH,
 )
 
-private val pocketTemplates = listOf("Wohnen", "Reise", "Geschenke")
+private val pocketTemplates = listOf(
+    R.string.template_pocket_housing,
+    R.string.template_pocket_travel,
+    R.string.template_pocket_gifts,
+)
 
 private val budgetTemplates = listOf(
-    BudgetTemplate("Miete inkl. Nebenkosten", Necessity.ESSENTIAL, "Wohnen", BudgetKind.EXPENSE),
-    BudgetTemplate("Strom", Necessity.ESSENTIAL, "Wohnen", BudgetKind.EXPENSE),
-    BudgetTemplate("Lebensmittel", Necessity.ESSENTIAL, "Lebensmittel", BudgetKind.EXPENSE),
-    BudgetTemplate("Monatsticket oder Fahrtkosten", Necessity.NECESSARY, "Mobilität", BudgetKind.EXPENSE),
-    BudgetTemplate("Internet und Handy", Necessity.NECESSARY, "Vertrag", BudgetKind.EXPENSE),
-    BudgetTemplate("Haftpflichtversicherung", Necessity.NECESSARY, "Versicherung", BudgetKind.EXPENSE),
-    BudgetTemplate("Streamingdienst (Video)", Necessity.OPTIONAL, "Abo", BudgetKind.EXPENSE, "Streaming"),
-    BudgetTemplate("Streamingdienst (Musik)", Necessity.OPTIONAL, "Abo", BudgetKind.EXPENSE, "Streaming"),
-    BudgetTemplate("Fitnessstudio", Necessity.WORTHWHILE, "Abo", BudgetKind.EXPENSE),
-    BudgetTemplate("Notgroschen", Necessity.NECESSARY, "Rücklage", BudgetKind.RESERVE),
+    BudgetTemplate(R.string.template_budget_rent, Necessity.ESSENTIAL, R.string.category_housing, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_electricity, Necessity.ESSENTIAL, R.string.category_housing, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_groceries, Necessity.ESSENTIAL, R.string.category_groceries, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_mobility, Necessity.NECESSARY, R.string.category_mobility, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_internet, Necessity.NECESSARY, R.string.category_contract, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_liability, Necessity.NECESSARY, R.string.category_insurance, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_stream_video, Necessity.OPTIONAL, R.string.category_subscription, BudgetKind.EXPENSE, R.string.template_contract_streaming),
+    BudgetTemplate(R.string.template_budget_stream_music, Necessity.OPTIONAL, R.string.category_subscription, BudgetKind.EXPENSE, R.string.template_contract_streaming),
+    BudgetTemplate(R.string.template_budget_fitness, Necessity.WORTHWHILE, R.string.category_subscription, BudgetKind.EXPENSE),
+    BudgetTemplate(R.string.template_budget_emergency, Necessity.NECESSARY, R.string.category_reserve, BudgetKind.RESERVE),
 )
 
 /**
@@ -95,6 +100,7 @@ fun ErsterfassungScreen(
 ) {
     var step by rememberSaveable { mutableIntStateOf(1) }
     val scope = rememberCoroutineScope()
+    val saveErrorText = stringResource(R.string.error_save_failed)
     var error by remember { mutableStateOf<String?>(null) }
 
     var showAccountSheet by remember { mutableStateOf(false) }
@@ -171,7 +177,7 @@ fun ErsterfassungScreen(
                             )
                             when (res) {
                                 is EditResult.Success -> step = 2
-                                is EditResult.Failure -> error = res.message ?: "Speichern fehlgeschlagen."
+                                is EditResult.Failure -> error = res.message ?: saveErrorText
                             }
                         }
                     },
@@ -199,8 +205,9 @@ fun ErsterfassungScreen(
                 }
                 Kachel(modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.setup_templates_accounts), style = MaterialTheme.typography.titleSmall)
+                    val resolvedAccountTemplates = accountTemplates.map { (resId, kind) -> stringResource(resId) to kind }
                     AuswahlMehrere(
-                        optionen = accountTemplates.map { it.first },
+                        optionen = resolvedAccountTemplates.map { it.first },
                         gewaehlt = selected,
                         onUmschalten = { idx, on -> selected = if (on) selected + idx else selected - idx },
                     )
@@ -209,7 +216,7 @@ fun ErsterfassungScreen(
                             onClick = {
                                 scope.launch {
                                     selected.sorted().forEach { idx ->
-                                        val (name, kind) = accountTemplates[idx]
+                                        val (name, kind) = resolvedAccountTemplates[idx]
                                         if (activeAccounts.none { it.name.equals(name, ignoreCase = true) }) {
                                             repository.saveAccount(AccountInputRequest(name = name, kind = kind))
                                         }
@@ -244,8 +251,9 @@ fun ErsterfassungScreen(
                 if (activeAccounts.isNotEmpty()) {
                     Kachel(modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_templates_pockets), style = MaterialTheme.typography.titleSmall)
+                        val resolvedPocketNames = pocketTemplates.map { stringResource(it) }
                         AuswahlMehrere(
-                            optionen = pocketTemplates,
+                            optionen = resolvedPocketNames,
                             gewaehlt = selected,
                             onUmschalten = { idx, on -> selected = if (on) selected + idx else selected - idx },
                         )
@@ -255,7 +263,7 @@ fun ErsterfassungScreen(
                                 onClick = {
                                     scope.launch {
                                         selected.sorted().forEach { idx ->
-                                            val name = pocketTemplates[idx]
+                                            val name = resolvedPocketNames[idx]
                                             if (activePockets.none { it.name.equals(name, ignoreCase = true) }) {
                                                 repository.savePocket(PocketInputRequest(accountId = defaultAccountId, name = name))
                                             }
@@ -301,8 +309,15 @@ fun ErsterfassungScreen(
                 }
                 Kachel(modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.setup_templates_budget), style = MaterialTheme.typography.titleSmall)
+                    val resolvedBudgetTemplates = budgetTemplates.map { tpl ->
+                        Triple(
+                            stringResource(tpl.labelRes),
+                            stringResource(tpl.categoryRes),
+                            tpl.contractTypeRes?.let { stringResource(it) },
+                        ) to tpl
+                    }
                     AuswahlMehrere(
-                        optionen = budgetTemplates.map { it.label },
+                        optionen = resolvedBudgetTemplates.map { it.first.first },
                         gewaehlt = selected,
                         onUmschalten = { idx, on -> selected = if (on) selected + idx else selected - idx },
                     )
@@ -311,16 +326,17 @@ fun ErsterfassungScreen(
                             onClick = {
                                 scope.launch {
                                     selected.sorted().forEach { idx ->
-                                        val tpl = budgetTemplates[idx]
-                                        if (activeBudget.none { it.label.equals(tpl.label, ignoreCase = true) }) {
+                                        val (texts, tpl) = resolvedBudgetTemplates[idx]
+                                        val (tplLabel, tplCategory, tplContractType) = texts
+                                        if (activeBudget.none { it.label.equals(tplLabel, ignoreCase = true) }) {
                                             repository.saveBudgetItem(
                                                 BudgetItemInputRequest(
-                                                    label = tpl.label,
+                                                    label = tplLabel,
                                                     monthlyAmountCents = 0L,
                                                     necessity = tpl.necessity,
                                                     kind = tpl.kind,
-                                                    category = tpl.category,
-                                                    contractType = tpl.contractType,
+                                                    category = tplCategory,
+                                                    contractType = tplContractType,
                                                 ),
                                             )
                                         }
@@ -380,7 +396,7 @@ fun ErsterfassungScreen(
                             zeile {
                                 ListenZeile(
                                     title = member.label,
-                                    supporting = "${member.dailyKcal} kcal",
+                                    supporting = stringResource(R.string.household_daily_kcal, member.dailyKcal),
                                     innen = GruppenZeileInnen,
                                 )
                             }

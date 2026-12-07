@@ -252,4 +252,73 @@ class KernTest {
         val decoded = ExportCodec.decode(encoded).getOrThrow()
         assertEquals(snapshot, decoded)
     }
+
+    @Test
+    fun `BGB 502 Entschädigung uebersteigt im letzten Laufzeitmonat nie die Restzinsen`() {
+        val bound = Amortization.payoffUpperBound(
+            balanceCents = 22_500L,
+            remainingPaymentCount = 1,
+            remainingInterestCents = 90L,
+            accruedInterestCents = 45L,
+        )
+        assertTrue(bound.cappedByRemainingInterest)
+        assertEquals(45L, bound.feeCapCents)
+        assertEquals(90L, bound.accruedInterestCents + bound.feeCapCents)
+
+        // Auch ueber buildDebts im letzten Laufzeitmonat bleibt extraCostVsPayoff >= 0.
+        val lastMonthLoan = DebtInput(
+            id = "last-month",
+            lender = "Kurzläufer",
+            kind = DebtKind.LOAN,
+            terms = LoanTermsInput(
+                principalCents = 100_000L,
+                nominalRateBps = 800,
+                monthlyPaymentCents = 50_600L,
+                firstPaymentDay = LocalDate.of(2026, 7, 20),
+                paymentCount = 2,
+                finalPaymentCents = null,
+                specialRepaymentYearlyCents = null,
+            ),
+            effectiveRateBps = 830,
+            note = null,
+            order = 1,
+            active = true,
+            anchor = null,
+        )
+        val debtsModel = ViewsKern.buildDebts(
+            Fixtures.fixedTestInput().copy(
+                today = LocalDate.of(2026, 8, 8),
+                debts = listOf(lastMonthLoan),
+            ),
+        )
+        val debt = debtsModel.debts.single()
+        val payoff = debt.payoff!!
+        assertTrue(payoff.accruedInterestCents + payoff.feeCapCents <= debtsModel.interestToEnd.value!!)
+        assertTrue(payoff.maxCents <= debt.remainingTotalCents)
+        assertTrue((debtsModel.extraCostVsPayoff.value ?: -1L) >= 0L)
+    }
+
+    @Test
+    fun `ExportCodec lehnt kaputtes JSON und fachlich ungueltige Importe ab`() {
+        val parseRes = ExportCodec.decode("{kaputt")
+        assertTrue(parseRes.isFailure)
+        assertTrue(parseRes.exceptionOrNull() is ExportCodec.ParseException)
+
+        val badSalary = ExportSnapshot(
+            formatVersion = EXPORT_FORMAT_VERSION,
+            settings = ExportSettings(300_000L, 45, "Europe/Berlin", 1_700_000_000_000L),
+        )
+        val badSalaryRes = ExportCodec.decode(ExportCodec.encode(badSalary))
+        assertTrue(badSalaryRes.isFailure)
+        assertTrue(badSalaryRes.exceptionOrNull() is Validation.ValidationException)
+
+        val duplicateIds = ExportSnapshot(
+            formatVersion = EXPORT_FORMAT_VERSION,
+            accounts = listOf(
+                ExportAccount("dup", "Konto 1", app.kiumu.accura.data.model.AccountKind.BANK, 1, true),
+                ExportAccount("dup", "Konto 2", app.kiumu.accura.data.model.AccountKind.BANK, 2, true),
+            ),
+        )
+        assertTrue(ExportCodec.decode(ExportCodec.encode(duplicateIds)).isFailure)
+    }
 }

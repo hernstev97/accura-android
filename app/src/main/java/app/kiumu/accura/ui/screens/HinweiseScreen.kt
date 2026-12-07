@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.kiumu.accura.R
 import app.kiumu.accura.data.ViewState
@@ -198,11 +199,13 @@ private fun HinweisSektion(
 
     if (waivedItems.isNotEmpty()) {
         var showWaived by rememberSaveable(hint.type.name) { mutableStateOf(false) }
+        val waivedStateText = stringResource(if (showWaived) R.string.state_expanded else R.string.state_collapsed)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable(role = Role.Button) { showWaived = !showWaived },
+                .clickable(role = Role.Button) { showWaived = !showWaived }
+                .semantics { stateDescription = waivedStateText },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

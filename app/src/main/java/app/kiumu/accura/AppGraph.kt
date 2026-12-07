@@ -30,13 +30,15 @@ interface DebugTools {
 
 /**
  * Von Hand verdrahtete Abhängigkeiten (keine DI-Bibliothek in v1). Welche Implementierungen
- * dahinterstehen, entscheidet `createAppGraph` je Build-Typ: Debug nutzt Fake-Daten mit anonymen
- * Testdaten, Release ist ohne Backend „nicht verbunden“ und zeigt nie erfundene Zahlen.
+ * dahinterstehen, entscheidet `createAppGraph` je Build-Typ: Debug und Release nutzen den lokalen
+ * Modus (`LocalAuthGateway` + `LocalFinanceRepository`); im Release sind Beispieldaten deaktiviert
+ * und `requireSecureWindow` setzt `FLAG_SECURE`.
  */
 class AppGraph(
     val auth: AuthGateway,
     val finance: FinanceRepository,
     val clock: Clock = Clock.system(StevenZone),
     val debugTools: DebugTools? = null,
+    val requireSecureWindow: Boolean = false,
 )
 

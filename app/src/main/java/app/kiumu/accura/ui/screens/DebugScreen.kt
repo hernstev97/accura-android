@@ -5,13 +5,18 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,6 +42,8 @@ fun DebugScreen(
 ) {
     val current by tools.scenario.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var confirmLoadSample by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     Ansicht(banner = {}, modifier = modifier) {
         if (tools.supportsScenarios) {
             Abschnitt(stringResource(R.string.debug_scenario))
@@ -52,15 +59,57 @@ fun DebugScreen(
         } else if (repository != null) {
             Abschnitt(stringResource(R.string.settings_sample_section))
             Button(
-                onClick = { scope.launch { repository.loadSampleData(today) } },
+                onClick = { confirmLoadSample = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.settings_load_sample)) }
             OutlinedButton(
-                onClick = { scope.launch { repository.clearAllData() } },
+                onClick = { confirmClear = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.settings_clear_all)) }
         }
         KatalogInhalt()
+    }
+
+    if (confirmLoadSample && repository != null) {
+        AlertDialog(
+            onDismissRequest = { confirmLoadSample = false },
+            title = { Text(stringResource(R.string.settings_load_sample_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_load_sample_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmLoadSample = false
+                        scope.launch { repository.loadSampleData(today) }
+                    },
+                ) { Text(stringResource(R.string.action_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLoadSample = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmClear && repository != null) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.settings_clear_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_clear_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        scope.launch { repository.clearAllData() }
+                    },
+                ) { Text(stringResource(R.string.action_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }
 

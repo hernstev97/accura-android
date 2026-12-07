@@ -20,7 +20,8 @@ fun createAppGraph(context: Context): AppGraph {
     val db = AccuraDatabase.getInstance(context)
     return AppGraph(
         auth = LocalAuthGateway(),
-        finance = LocalFinanceRepository(db),
+        finance = LocalFinanceRepository(db, allowSampleData = true),
         debugTools = LocalDebugTools(),
+        requireSecureWindow = false,
     )
 }

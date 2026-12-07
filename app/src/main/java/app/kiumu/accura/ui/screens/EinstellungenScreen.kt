@@ -55,6 +55,7 @@ fun EinstellungenScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingImportJson by remember { mutableStateOf<String?>(null) }
+    var confirmLoadSample by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -62,6 +63,10 @@ fun EinstellungenScreen(
     val importSuccess = stringResource(R.string.settings_import_success)
     val sampleLoaded = stringResource(R.string.settings_sample_loaded)
     val clearedText = stringResource(R.string.settings_cleared)
+    val exportFailed = stringResource(R.string.error_export_failed)
+    val exportOpenFailed = stringResource(R.string.error_export_open_failed)
+    val importReadFailed = stringResource(R.string.error_import_read_failed)
+    val importFailed = stringResource(R.string.error_import_failed)
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -69,13 +74,13 @@ fun EinstellungenScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             when (val res = repository.exportJson()) {
-                is EditResult.Failure -> errorMessage = res.message ?: "Export fehlgeschlagen."
+                is EditResult.Failure -> errorMessage = res.message ?: exportFailed
                 is EditResult.Success -> {
                     val writeResult = withContext(Dispatchers.IO) {
                         runCatching {
                             context.contentResolver.openOutputStream(uri)?.use { out ->
                                 out.write(res.value.toByteArray(StandardCharsets.UTF_8))
-                            } ?: error("Datei konnte nicht geöffnet werden.")
+                            } ?: error(exportOpenFailed)
                         }
                     }
                     writeResult.fold(
@@ -83,7 +88,7 @@ fun EinstellungenScreen(
                             errorMessage = null
                             onShowMessage(exportSuccess)
                         },
-                        onFailure = { errorMessage = it.message ?: "Export fehlgeschlagen." },
+                        onFailure = { errorMessage = exportFailed },
                     )
                 }
             }
@@ -99,7 +104,7 @@ fun EinstellungenScreen(
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         input.bufferedReader(StandardCharsets.UTF_8).readText()
-                    } ?: error("Datei konnte nicht gelesen werden.")
+                    } ?: error(importReadFailed)
                 }
             }
             readResult.fold(
@@ -107,7 +112,7 @@ fun EinstellungenScreen(
                     errorMessage = null
                     pendingImportJson = it
                 },
-                onFailure = { errorMessage = it.message ?: "Datei konnte nicht gelesen werden." },
+                onFailure = { errorMessage = importReadFailed },
             )
         }
     }
@@ -171,27 +176,8 @@ fun EinstellungenScreen(
             }
         }
 
-        Abschnitt(stringResource(R.string.settings_sample_section))
+        Abschnitt(stringResource(R.string.settings_reset_section))
         Listengruppe {
-            zeile {
-                ListenZeile(
-                    title = stringResource(R.string.settings_load_sample),
-                    supporting = stringResource(R.string.settings_load_sample_text),
-                    innen = GruppenZeileInnen,
-                    onClick = {
-                        scope.launch {
-                            when (val res = repository.loadSampleData(today)) {
-                                is EditResult.Success -> {
-                                    errorMessage = null
-                                    onShowMessage(sampleLoaded)
-                                }
-                                is EditResult.Failure -> errorMessage = res.message
-                            }
-                        }
-                    },
-                    onClickLabel = stringResource(R.string.settings_load_sample),
-                )
-            }
             zeile {
                 ListenZeile(
                     title = stringResource(R.string.settings_clear_all),
@@ -204,6 +190,19 @@ fun EinstellungenScreen(
         }
 
         if (showDebugEntry) {
+            Abschnitt(stringResource(R.string.settings_sample_section))
+            Listengruppe {
+                zeile {
+                    ListenZeile(
+                        title = stringResource(R.string.settings_load_sample),
+                        supporting = stringResource(R.string.settings_load_sample_text),
+                        innen = GruppenZeileInnen,
+                        onClick = { confirmLoadSample = true },
+                        onClickLabel = stringResource(R.string.settings_load_sample),
+                    )
+                }
+            }
+
             Abschnitt(stringResource(R.string.menu_debug))
             Listengruppe {
                 zeile {
@@ -234,7 +233,7 @@ fun EinstellungenScreen(
                                     errorMessage = null
                                     onShowMessage(importSuccess)
                                 }
-                                is EditResult.Failure -> errorMessage = res.message ?: "Import fehlgeschlagen."
+                                is EditResult.Failure -> errorMessage = res.message ?: importFailed
                             }
                         }
                     },
@@ -242,6 +241,35 @@ fun EinstellungenScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingImportJson = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (confirmLoadSample) {
+        AlertDialog(
+            onDismissRequest = { confirmLoadSample = false },
+            title = { Text(stringResource(R.string.settings_load_sample_confirm_title)) },
+            text = { Text(stringResource(R.string.settings_load_sample_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmLoadSample = false
+                        scope.launch {
+                            when (val res = repository.loadSampleData(today)) {
+                                is EditResult.Success -> {
+                                    errorMessage = null
+                                    onShowMessage(sampleLoaded)
+                                }
+                                is EditResult.Failure -> errorMessage = res.message ?: importFailed
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.action_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLoadSample = false }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

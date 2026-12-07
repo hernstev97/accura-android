@@ -16,8 +16,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -82,6 +84,36 @@ private sealed interface StandDecision {
     data class Changed(val cents: Long, val payoffQuoteCents: Long? = null) : StandDecision
 }
 
+private val standDecisionsSaver = listSaver<SnapshotStateMap<String, StandDecision>, String>(
+    save = { map ->
+        map.entries.map { (key, value) ->
+            when (value) {
+                StandDecision.Skipped -> "S|$key"
+                StandDecision.Unchanged -> "U|$key"
+                is StandDecision.Changed -> "C|${value.cents}|${value.payoffQuoteCents?.toString().orEmpty()}|$key"
+            }
+        }
+    },
+    restore = { list ->
+        mutableStateMapOf<String, StandDecision>().apply {
+            list.forEach { encoded ->
+                when {
+                    encoded.startsWith("S|") -> put(encoded.drop(2), StandDecision.Skipped)
+                    encoded.startsWith("U|") -> put(encoded.drop(2), StandDecision.Unchanged)
+                    encoded.startsWith("C|") -> {
+                        val parts = encoded.split('|', limit = 4)
+                        if (parts.size == 4) {
+                            val cents = parts[1].toLongOrNull()
+                            val payoff = parts[2].takeIf { it.isNotEmpty() }?.toLongOrNull()
+                            if (cents != null) put(parts[3], StandDecision.Changed(cents, payoff))
+                        }
+                    }
+                }
+            }
+        }
+    },
+)
+
 /**
  * Geführter „Stände aktualisieren“-Flow:
  * Aktualisiert alle aktiven Konten, Pockets und (optional) Kredit-Bankstände
@@ -126,7 +158,8 @@ fun StaendeScreen(
     var savedCount by rememberSaveable { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val decisions = remember { mutableStateMapOf<String, StandDecision>() }
+    val decisions = rememberSaveable(saver = standDecisionsSaver) { mutableStateMapOf<String, StandDecision>() }
+    val saveErrorText = stringResource(R.string.error_save_failed)
     val scope = rememberCoroutineScope()
 
     val saved = savedCount
@@ -301,7 +334,7 @@ fun StaendeScreen(
                         busy = false
                         when (res) {
                             is EditResult.Success -> savedCount = res.value.count
-                            is EditResult.Failure -> error = res.message ?: "Speichern fehlgeschlagen."
+                            is EditResult.Failure -> error = res.message ?: saveErrorText
                         }
                     }
                 },

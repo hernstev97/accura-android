@@ -37,9 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.kiumu.accura.R
+import app.kiumu.accura.StevenZone
 import app.kiumu.accura.data.AccountInputRequest
 import app.kiumu.accura.data.BudgetItemInputRequest
 import app.kiumu.accura.data.DebtInputRequest
@@ -171,6 +173,7 @@ fun SettingsEditSheet(
     val parsedSalary = salaryDayText.trim().let { if (it.isEmpty()) null else it.toIntOrNull() }
     val salaryValid = salaryDayText.trim().isEmpty() || (parsedSalary != null && parsedSalary in 1..31)
     val incomeValid = parsedIncome is BetragEingabe.Leer || (parsedIncome is BetragEingabe.Gueltig && parsedIncome.cents >= 0L)
+    val saveErrorText = stringResource(R.string.error_save_failed)
 
     Blatt(titel = stringResource(R.string.manage_income_title), onDismiss = onDismiss) {
         SheetError(error)
@@ -200,14 +203,14 @@ fun SettingsEditSheet(
                         UpdateSettingsRequest(
                             monthlyIncomeCents = cents,
                             salaryDay = parsedSalary,
-                            homeTimeZone = current?.homeTimeZone ?: "Europe/Berlin",
+                            homeTimeZone = current?.homeTimeZone ?: StevenZone.id,
                             expected = current,
                         ),
                     )
                     busy = false
                     when (res) {
                         is EditResult.Success -> onSaved()
-                        is EditResult.Failure -> error = res.message ?: "Speichern fehlgeschlagen."
+                        is EditResult.Failure -> error = res.message ?: saveErrorText
                     }
                 }
             },
@@ -233,6 +236,9 @@ fun AccountEditSheet(
 
     val parsedStand = parseBetrag(standText, standMinus)
     val standValid = parsedStand !is BetragEingabe.Ungueltig
+    val archiveErrorText = stringResource(R.string.error_archive_failed)
+    val saveErrorText = stringResource(R.string.error_save_failed)
+    val standErrorText = stringResource(R.string.error_stand_save_failed)
     val kindLabels = listOf(
         stringResource(R.string.account_kind_bank),
         stringResource(R.string.account_kind_wallet),
@@ -277,7 +283,7 @@ fun AccountEditSheet(
                         busy = false
                         when (res) {
                             is EditResult.Success -> onSaved()
-                            is EditResult.Failure -> error = res.message ?: "Archivieren fehlgeschlagen."
+                            is EditResult.Failure -> error = res.message ?: archiveErrorText
                         }
                     }
                 }
@@ -297,21 +303,29 @@ fun AccountEditSheet(
                     when (res) {
                         is EditResult.Failure -> {
                             busy = false
-                            error = res.message ?: "Speichern fehlgeschlagen."
+                            error = res.message ?: saveErrorText
                         }
                         is EditResult.Success -> {
                             val newStand = (parsedStand as? BetragEingabe.Gueltig)?.cents
-                            if (newStand != null) {
+                            val shouldRecordStand = newStand != null &&
+                                (existing == null || newStand != existing.stand?.balanceCents)
+                            if (shouldRecordStand) {
                                 val standRes = repository.recordStands(
                                     RecordStandsRequest(
                                         day = today,
-                                        accounts = listOf(AccountStandEntry(res.value, balanceCents = newStand)),
+                                        accounts = listOf(
+                                            AccountStandEntry(
+                                                id = res.value,
+                                                balanceCents = newStand,
+                                                expected = existing?.stand,
+                                            ),
+                                        ),
                                     ),
                                 )
                                 busy = false
                                 when (standRes) {
                                     is EditResult.Success -> onSaved()
-                                    is EditResult.Failure -> error = standRes.message ?: "Stand konnte nicht gespeichert werden."
+                                    is EditResult.Failure -> error = standRes.message ?: standErrorText
                                 }
                             } else {
                                 busy = false
@@ -344,6 +358,9 @@ fun PocketEditSheet(
 
     val parsedStand = parseBetrag(standText, standMinus)
     val standValid = parsedStand !is BetragEingabe.Ungueltig
+    val archiveErrorText = stringResource(R.string.error_archive_failed)
+    val saveErrorText = stringResource(R.string.error_save_failed)
+    val standErrorText = stringResource(R.string.error_stand_save_failed)
 
     Blatt(
         titel = existing?.name ?: stringResource(R.string.manage_add_pocket),
@@ -385,7 +402,7 @@ fun PocketEditSheet(
                         busy = false
                         when (res) {
                             is EditResult.Success -> onSaved()
-                            is EditResult.Failure -> error = res.message ?: "Archivieren fehlgeschlagen."
+                            is EditResult.Failure -> error = res.message ?: archiveErrorText
                         }
                     }
                 }
@@ -405,21 +422,29 @@ fun PocketEditSheet(
                     when (res) {
                         is EditResult.Failure -> {
                             busy = false
-                            error = res.message ?: "Speichern fehlgeschlagen."
+                            error = res.message ?: saveErrorText
                         }
                         is EditResult.Success -> {
                             val newStand = (parsedStand as? BetragEingabe.Gueltig)?.cents
-                            if (newStand != null) {
+                            val shouldRecordStand = newStand != null &&
+                                (existing == null || newStand != existing.stand?.balanceCents)
+                            if (shouldRecordStand) {
                                 val standRes = repository.recordStands(
                                     RecordStandsRequest(
                                         day = today,
-                                        pockets = listOf(AccountStandEntry(res.value, balanceCents = newStand)),
+                                        pockets = listOf(
+                                            AccountStandEntry(
+                                                id = res.value,
+                                                balanceCents = newStand,
+                                                expected = existing?.stand,
+                                            ),
+                                        ),
                                     ),
                                 )
                                 busy = false
                                 when (standRes) {
                                     is EditResult.Success -> onSaved()
-                                    is EditResult.Failure -> error = standRes.message ?: "Stand konnte nicht gespeichert werden."
+                                    is EditResult.Failure -> error = standRes.message ?: standErrorText
                                 }
                             } else {
                                 busy = false
@@ -433,8 +458,6 @@ fun PocketEditSheet(
     }
 }
 
-private val categorySuggestions = listOf("Wohnen", "Lebensmittel", "Versicherung", "Mobilität", "Abo", "Vertrag", "Freizeit", "Rücklage")
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BudgetItemEditSheet(
@@ -444,11 +467,22 @@ fun BudgetItemEditSheet(
     onSaved: () -> Unit = onDismiss,
 ) {
     val scope = rememberCoroutineScope()
+    val defaultCategory = stringResource(R.string.category_housing)
+    val categorySuggestions = listOf(
+        defaultCategory,
+        stringResource(R.string.category_groceries),
+        stringResource(R.string.category_insurance),
+        stringResource(R.string.category_mobility),
+        stringResource(R.string.category_subscription),
+        stringResource(R.string.category_contract),
+        stringResource(R.string.category_leisure),
+        stringResource(R.string.category_reserve),
+    )
     var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }
     var amountText by rememberSaveable { mutableStateOf(existing?.let { centsToInputText(it.monthlyAmountCents) }.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf(existing?.kind ?: BudgetKind.EXPENSE) }
     var necessity by rememberSaveable { mutableStateOf(existing?.necessity ?: Necessity.NECESSARY) }
-    var category by rememberSaveable { mutableStateOf(existing?.category ?: "Wohnen") }
+    var category by rememberSaveable { mutableStateOf(existing?.category ?: defaultCategory) }
     var dueDayText by rememberSaveable { mutableStateOf(existing?.dueDay?.toString().orEmpty()) }
     var contractOpen by rememberSaveable {
         mutableStateOf(
@@ -540,11 +574,13 @@ fun BudgetItemEditSheet(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        val contractStateText = stringResource(if (contractOpen) R.string.state_expanded else R.string.state_collapsed)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable(role = Role.Button) { contractOpen = !contractOpen },
+                .clickable(role = Role.Button) { contractOpen = !contractOpen }
+                .semantics { stateDescription = contractStateText },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -598,6 +634,8 @@ fun BudgetItemEditSheet(
             label = { Text(stringResource(R.string.field_note)) },
             modifier = Modifier.fillMaxWidth(),
         )
+        val archiveErrorText = stringResource(R.string.error_archive_failed)
+        val saveErrorText = stringResource(R.string.error_save_failed)
         SheetButtons(
             busy = busy,
             saveEnabled = label.isNotBlank() && category.isNotBlank() && amountValid && dueDayValid && endDayValid && noticeValid,
@@ -611,7 +649,7 @@ fun BudgetItemEditSheet(
                         busy = false
                         when (res) {
                             is EditResult.Success -> onSaved()
-                            is EditResult.Failure -> error = res.message ?: "Archivieren fehlgeschlagen."
+                            is EditResult.Failure -> error = res.message ?: archiveErrorText
                         }
                     }
                 }
@@ -641,7 +679,7 @@ fun BudgetItemEditSheet(
                     busy = false
                     when (res) {
                         is EditResult.Success -> onSaved()
-                        is EditResult.Failure -> error = res.message ?: "Speichern fehlgeschlagen."
+                        is EditResult.Failure -> error = res.message ?: saveErrorText
                     }
                 }
             },
@@ -781,6 +819,9 @@ fun DebtEditSheet(
             label = { Text(stringResource(R.string.field_note)) },
             modifier = Modifier.fillMaxWidth(),
         )
+        val archiveErrorText = stringResource(R.string.error_archive_failed)
+        val saveErrorText = stringResource(R.string.error_save_failed)
+        val debtStandErrorText = stringResource(R.string.error_debt_stand_save_failed)
         SheetButtons(
             busy = busy,
             saveEnabled = valid,
@@ -794,7 +835,7 @@ fun DebtEditSheet(
                         busy = false
                         when (res) {
                             is EditResult.Success -> onSaved()
-                            is EditResult.Failure -> error = res.message ?: "Archivieren fehlgeschlagen."
+                            is EditResult.Failure -> error = res.message ?: archiveErrorText
                         }
                     }
                 }
@@ -829,21 +870,30 @@ fun DebtEditSheet(
                     when (res) {
                         is EditResult.Failure -> {
                             busy = false
-                            error = res.message ?: "Speichern fehlgeschlagen."
+                            error = res.message ?: saveErrorText
                         }
                         is EditResult.Success -> {
                             val bankCents = (parsedBankStand as? BetragEingabe.Gueltig)?.cents
-                            if (bankCents != null) {
+                            val shouldRecordStand = bankCents != null &&
+                                (existing == null || bankCents != existing.stand?.balanceCents)
+                            if (shouldRecordStand) {
                                 val standRes = repository.recordStands(
                                     RecordStandsRequest(
                                         day = today,
-                                        debts = listOf(DebtStandEntry(res.value, balanceCents = bankCents)),
+                                        debts = listOf(
+                                            DebtStandEntry(
+                                                id = res.value,
+                                                balanceCents = bankCents,
+                                                payoffQuoteCents = existing?.stand?.payoffQuoteCents,
+                                                expected = existing?.stand,
+                                            ),
+                                        ),
                                     ),
                                 )
                                 busy = false
                                 when (standRes) {
                                     is EditResult.Success -> onSaved()
-                                    is EditResult.Failure -> error = standRes.message ?: "Bankstand fehlgeschlagen."
+                                    is EditResult.Failure -> error = standRes.message ?: debtStandErrorText
                                 }
                             } else {
                                 busy = false
@@ -894,6 +944,7 @@ fun DebtBankStandSheet(
             text = payoffText,
             onTextChange = { payoffText = it; error = null },
         )
+        val saveErrorText = stringResource(R.string.error_save_failed)
         SheetButtons(
             busy = busy,
             saveEnabled = parsedBalance is BetragEingabe.Gueltig && parsedBalance.cents >= 0L && parsedPayoff !is BetragEingabe.Ungueltig,
@@ -918,7 +969,7 @@ fun DebtBankStandSheet(
                     busy = false
                     when (res) {
                         is EditResult.Success -> onSaved()
-                        is EditResult.Failure -> error = res.message ?: "Speichern fehlgeschlagen."
+                        is EditResult.Failure -> error = res.message ?: saveErrorText
                     }
                 }
             },
@@ -1054,6 +1105,8 @@ fun HouseholdMemberEditSheet(
                 }
             }
         }
+        val archiveErrorText = stringResource(R.string.error_archive_failed)
+        val saveErrorText = stringResource(R.string.error_save_failed)
         SheetButtons(
             busy = busy,
             saveEnabled = label.isNotBlank() && parsedKcal != null && parsedKcal > 0,
@@ -1067,7 +1120,7 @@ fun HouseholdMemberEditSheet(
                         busy = false
                         when (res) {
                             is EditResult.Success -> onSaved()
-                            is EditResult.Failure -> error = res.message ?: "Archivieren fehlgeschlagen."
+                            is EditResult.Failure -> error = res.message ?: archiveErrorText
                         }
                     }
                 }
@@ -1087,7 +1140,7 @@ fun HouseholdMemberEditSheet(
                     busy = false
                     when (res) {
                         is EditResult.Success -> onSaved()
-                        is EditResult.Failure -> error = res.message ?: "Speichern fehlgeschlagen."
+                        is EditResult.Failure -> error = res.message ?: saveErrorText
                     }
                 }
             },
