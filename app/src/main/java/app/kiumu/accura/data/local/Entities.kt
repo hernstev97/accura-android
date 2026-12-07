@@ -129,3 +129,34 @@ data class HouseholdMemberEntity(
     val dailyKcal: Int,
     val active: Boolean,
 )
+
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["day"]),
+        Index(value = ["status"]),
+        Index(value = ["dedupeHash"], unique = true),
+    ],
+)
+data class TransactionEntity(
+    @PrimaryKey val id: String,
+    val amountCents: Long,
+    val direction: String,
+    val merchant: String,
+    val category: String,
+    val day: String,
+    val timestampMillis: Long,
+    val source: String,
+    val status: String,
+    val dedupeHash: String,
+    val accountId: String?,
+    val note: String?,
+)
+
+@Entity(tableName = "merchant_rules")
+data class MerchantRuleEntity(
+    @PrimaryKey val merchantPattern: String,
+    val category: String,
+    val direction: String,
+    val updatedAtEpochMs: Long,
+)

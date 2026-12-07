@@ -101,4 +101,6 @@ data class EditableRecords(
     val budgetItems: List<EditableBudgetItem> = emptyList(),
     val debts: List<EditableDebt> = emptyList(),
     val householdMembers: List<EditableHouseholdMember> = emptyList(),
+    val transactions: List<TransactionView> = emptyList(),
+    val merchantRules: List<MerchantRuleView> = emptyList(),
 )

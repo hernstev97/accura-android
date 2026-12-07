@@ -155,6 +155,45 @@ interface AccuraDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHouseholdMembers(members: List<HouseholdMemberEntity>)
 
+    @Query("SELECT * FROM transactions ORDER BY day DESC, timestampMillis DESC, id DESC")
+    fun observeTransactions(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions ORDER BY day DESC, timestampMillis DESC, id DESC")
+    suspend fun getTransactions(): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getTransaction(id: String): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE dedupeHash = :dedupeHash LIMIT 1")
+    suspend fun getTransactionByDedupeHash(dedupeHash: String): TransactionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTransaction(transaction: TransactionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTransactionIgnore(transaction: TransactionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransactions(transactions: List<TransactionEntity>)
+
+    @Query("SELECT * FROM merchant_rules ORDER BY merchantPattern ASC")
+    fun observeMerchantRules(): Flow<List<MerchantRuleEntity>>
+
+    @Query("SELECT * FROM merchant_rules ORDER BY merchantPattern ASC")
+    suspend fun getMerchantRules(): List<MerchantRuleEntity>
+
+    @Query("SELECT * FROM merchant_rules WHERE merchantPattern = :pattern LIMIT 1")
+    suspend fun getMerchantRule(pattern: String): MerchantRuleEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMerchantRule(rule: MerchantRuleEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMerchantRules(rules: List<MerchantRuleEntity>)
+
+    @Query("DELETE FROM merchant_rules WHERE merchantPattern = :pattern")
+    suspend fun deleteMerchantRule(pattern: String)
+
     @Query("DELETE FROM user_settings")
     suspend fun clearSettings()
 
@@ -182,8 +221,16 @@ interface AccuraDao {
     @Query("DELETE FROM household_members")
     suspend fun clearHouseholdMembers()
 
+    @Query("DELETE FROM transactions")
+    suspend fun clearTransactions()
+
+    @Query("DELETE FROM merchant_rules")
+    suspend fun clearMerchantRules()
+
     @Transaction
     suspend fun clearAllData() {
+        clearTransactions()
+        clearMerchantRules()
         clearAccountBalances()
         clearPocketBalances()
         clearDebtBalances()
@@ -206,6 +253,8 @@ interface AccuraDao {
         debts: List<DebtEntity>,
         debtBalances: List<DebtBalanceEntity>,
         householdMembers: List<HouseholdMemberEntity>,
+        transactions: List<TransactionEntity> = emptyList(),
+        merchantRules: List<MerchantRuleEntity> = emptyList(),
     ) {
         clearAllData()
         if (settings != null) upsertSettings(settings)
@@ -217,5 +266,7 @@ interface AccuraDao {
         if (debts.isNotEmpty()) insertDebts(debts)
         if (debtBalances.isNotEmpty()) insertDebtBalances(debtBalances)
         if (householdMembers.isNotEmpty()) insertHouseholdMembers(householdMembers)
+        if (transactions.isNotEmpty()) insertTransactions(transactions)
+        if (merchantRules.isNotEmpty()) insertMerchantRules(merchantRules)
     }
 }

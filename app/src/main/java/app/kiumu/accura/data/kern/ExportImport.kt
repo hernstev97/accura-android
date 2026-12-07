@@ -8,11 +8,14 @@ import app.kiumu.accura.data.model.CalendarDay
 import app.kiumu.accura.data.model.CalendarDaySerializer
 import app.kiumu.accura.data.model.DebtKind
 import app.kiumu.accura.data.model.Necessity
+import app.kiumu.accura.data.model.TransactionDirection
+import app.kiumu.accura.data.model.TransactionSource
+import app.kiumu.accura.data.model.TransactionStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json
 
-const val EXPORT_FORMAT_VERSION = 1
+const val EXPORT_FORMAT_VERSION = 2
 
 @Serializable
 data class ExportSettings(
@@ -112,6 +115,30 @@ data class ExportHouseholdMember(
 )
 
 @Serializable
+data class ExportTransaction(
+    val id: String,
+    val amountCents: Long,
+    val direction: TransactionDirection,
+    val merchant: String,
+    val category: String,
+    val day: CalendarDay,
+    val timestampMillis: Long,
+    val source: TransactionSource,
+    val status: TransactionStatus,
+    val dedupeHash: String,
+    val accountId: String? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class ExportMerchantRule(
+    val merchantPattern: String,
+    val category: String,
+    val direction: TransactionDirection,
+    val updatedAtEpochMs: Long = 0L,
+)
+
+@Serializable
 data class ExportSnapshot(
     val formatVersion: Int = EXPORT_FORMAT_VERSION,
     val settings: ExportSettings? = null,
@@ -123,6 +150,8 @@ data class ExportSnapshot(
     val debts: List<ExportDebt> = emptyList(),
     val debtBalances: List<ExportDebtBalance> = emptyList(),
     val householdMembers: List<ExportHouseholdMember> = emptyList(),
+    val transactions: List<ExportTransaction> = emptyList(),
+    val merchantRules: List<ExportMerchantRule> = emptyList(),
 )
 
 object ExportCodec {
@@ -142,7 +171,7 @@ object ExportCodec {
         } catch (_: Throwable) {
             throw ParseException()
         }
-        if (snapshot.formatVersion != EXPORT_FORMAT_VERSION) {
+        if (snapshot.formatVersion !in 1..EXPORT_FORMAT_VERSION) {
             throw Validation.ValidationException("formatVersion", "Nicht unterstützte Sicherungsversion (${snapshot.formatVersion}).")
         }
         validateSnapshot(snapshot)
@@ -313,6 +342,47 @@ object ExportCodec {
             throw Validation.ValidationException("householdMembers", "Doppelte Haushalts-IDs in der Sicherungsdatei.")
         }
 
+        val cleanTransactions = snapshot.transactions.mapIndexed { idx, tx ->
+            val id = Validation.requiredText(tx.id, "transactions.$idx.id", 128).getOrThrow()
+            val amount = Validation.positiveCents(tx.amountCents, "transactions.$idx.amountCents").getOrThrow()
+            val merchant = Validation.requiredText(tx.merchant, "transactions.$idx.merchant", Validation.MAX_NAME_LENGTH).getOrThrow()
+            val category = Validation.requiredText(tx.category, "transactions.$idx.category", Validation.MAX_CATEGORY_LENGTH).getOrThrow()
+            val dedupeHash = Validation.requiredText(tx.dedupeHash, "transactions.$idx.dedupeHash", 128).getOrThrow()
+            val accountId = Validation.optionalText(tx.accountId, "transactions.$idx.accountId", 128).getOrThrow()
+            if (accountId != null && accountId !in accountIds) {
+                throw Validation.ValidationException("transactions.$idx.accountId", "Buchung verweist auf unbekanntes Konto.")
+            }
+            val note = Validation.optionalText(tx.note, "transactions.$idx.note", Validation.MAX_NOTE_LENGTH, allowNewlines = true).getOrThrow()
+            tx.copy(
+                id = id,
+                amountCents = amount,
+                merchant = merchant,
+                category = category,
+                dedupeHash = dedupeHash,
+                accountId = accountId,
+                note = note,
+            )
+        }
+        if (cleanTransactions.map { it.id }.toSet().size != cleanTransactions.size) {
+            throw Validation.ValidationException("transactions", "Doppelte Buchungs-IDs in der Sicherungsdatei.")
+        }
+        if (cleanTransactions.map { it.dedupeHash }.toSet().size != cleanTransactions.size) {
+            throw Validation.ValidationException("transactions", "Doppelte Prüfsummen bei Buchungen in der Sicherungsdatei.")
+        }
+
+        val cleanMerchantRules = snapshot.merchantRules.mapIndexed { idx, rule ->
+            val rawPattern = Validation.requiredText(rule.merchantPattern, "merchantRules.$idx.merchantPattern", Validation.MAX_NAME_LENGTH).getOrThrow()
+            val normalizedPattern = SpendingKern.normalizeMerchantPattern(rawPattern)
+            if (normalizedPattern.isEmpty()) {
+                throw Validation.ValidationException("merchantRules.$idx.merchantPattern", "Händler-Muster darf nicht leer sein.")
+            }
+            val category = Validation.requiredText(rule.category, "merchantRules.$idx.category", Validation.MAX_CATEGORY_LENGTH).getOrThrow()
+            rule.copy(merchantPattern = normalizedPattern, category = category)
+        }
+        if (cleanMerchantRules.map { it.merchantPattern }.toSet().size != cleanMerchantRules.size) {
+            throw Validation.ValidationException("merchantRules", "Doppelte Händler-Regeln in der Sicherungsdatei.")
+        }
+
         return snapshot.copy(
             settings = cleanSettings,
             accounts = cleanAccounts,
@@ -323,6 +393,8 @@ object ExportCodec {
             debts = cleanDebts,
             debtBalances = cleanDebtBalances,
             householdMembers = cleanMembers,
+            transactions = cleanTransactions,
+            merchantRules = cleanMerchantRules,
         )
     }
 }

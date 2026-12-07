@@ -49,6 +49,13 @@ object Validation {
         return Result.success(value)
     }
 
+    fun positiveCents(value: Long, field: String): Result<Long> {
+        if (value <= 0L || value > MAX_CENTS) {
+            return Result.failure(ValidationException(field, "Betrag muss größer als 0 € sein."))
+        }
+        return Result.success(value)
+    }
+
     fun signedCents(value: Long, field: String): Result<Long> {
         if (value < -MAX_CENTS || value > MAX_CENTS) {
             return Result.failure(ValidationException(field, "Betrag überschreitet die zulässige Grenze."))

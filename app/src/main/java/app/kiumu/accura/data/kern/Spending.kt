@@ -1,0 +1,365 @@
+package app.kiumu.accura.data.kern
+
+import app.kiumu.accura.data.model.BudgetKind
+import app.kiumu.accura.data.model.CategoryBudgetComparison
+import app.kiumu.accura.data.model.DailySpendingPoint
+import app.kiumu.accura.data.model.MerchantRuleView
+import app.kiumu.accura.data.model.SpendingCategoryShare
+import app.kiumu.accura.data.model.SpendingModel
+import app.kiumu.accura.data.model.TransactionDirection
+import app.kiumu.accura.data.model.TransactionSource
+import app.kiumu.accura.data.model.TransactionStatus
+import app.kiumu.accura.data.model.TransactionView
+import app.kiumu.accura.data.model.WeeklySpendingPoint
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Locale
+
+/**
+ * Reiner Rechenkern für tägliche Ausgaben & Eingänge: Cent-genaue Monatssummen,
+ * Kategorie-Anteile in ganzen Prozent, Budget-vs.-Ist-Abgleich und Monatsverlauf.
+ */
+object SpendingKern {
+
+    object Categories {
+        const val GROCERIES = "Lebensmittel"
+        const val DINING_OUT = "Essen gehen"
+        const val TRANSPORT = "Transport"
+        const val HOUSING = "Wohnen"
+        const val LEISURE = "Freizeit"
+        const val SUBSCRIPTIONS = "Abos"
+        const val HEALTH = "Gesundheit"
+        const val INCOME = "Einkommen"
+        const val OTHER = "Sonstiges"
+
+        val ALL: List<String> = listOf(
+            GROCERIES,
+            DINING_OUT,
+            TRANSPORT,
+            HOUSING,
+            LEISURE,
+            SUBSCRIPTIONS,
+            HEALTH,
+            INCOME,
+            OTHER,
+        )
+
+        val EXPENSE_DEFAULTS: List<String> = listOf(
+            GROCERIES,
+            DINING_OUT,
+            TRANSPORT,
+            HOUSING,
+            LEISURE,
+            SUBSCRIPTIONS,
+            HEALTH,
+            OTHER,
+        )
+    }
+
+    data class TransactionInput(
+        val id: String,
+        val amountCents: Long,
+        val direction: TransactionDirection,
+        val merchant: String,
+        val category: String,
+        val day: LocalDate,
+        val timestampMillis: Long,
+        val source: TransactionSource,
+        val status: TransactionStatus,
+        val dedupeHash: String,
+        val accountId: String? = null,
+        val note: String? = null,
+    )
+
+    data class MerchantRuleInput(
+        val merchantPattern: String,
+        val category: String,
+        val direction: TransactionDirection,
+        val updatedAtEpochMs: Long = 0L,
+    )
+
+    data class SpendingInput(
+        val today: LocalDate,
+        val selectedMonth: YearMonth,
+        val transactions: List<TransactionInput>,
+        val budgetItems: List<BudgetItemInput>,
+    )
+
+    private val whitespaceRegex = Regex("""\s+""")
+
+    fun normalizeMerchantPattern(raw: String): String =
+        raw.trim()
+            .replace(whitespaceRegex, " ")
+            .lowercase(Locale.GERMAN)
+            .trimEnd('.', ',', ';', ':', '-', '·')
+            .trim()
+
+    fun findMatchingRule(merchant: String, rules: List<MerchantRuleInput>): MerchantRuleInput? {
+        val normalized = normalizeMerchantPattern(merchant)
+        if (normalized.isEmpty()) return null
+        val exact = rules.firstOrNull { it.merchantPattern == normalized }
+        if (exact != null) return exact
+        return rules
+            .filter { it.merchantPattern.isNotEmpty() && normalized.contains(it.merchantPattern) }
+            .maxWithOrNull(compareBy<MerchantRuleInput> { it.merchantPattern.length }.thenBy { it.updatedAtEpochMs })
+    }
+
+    fun suggestCategoryForNotification(
+        merchant: String,
+        direction: TransactionDirection,
+        rules: List<MerchantRuleInput>,
+    ): String {
+        val rule = findMatchingRule(merchant, rules)
+        if (rule != null) {
+            if (rule.direction == direction || direction == TransactionDirection.EXPENSE) {
+                return rule.category
+            }
+        }
+        return if (direction == TransactionDirection.INCOME) Categories.INCOME else Categories.OTHER
+    }
+
+    private fun categoryMatchKey(raw: String): String {
+        val key = raw.trim().lowercase(Locale.GERMAN)
+        return when (key) {
+            "abo", "abos" -> "abos"
+            "mobilität", "transport" -> "transport"
+            else -> key
+        }
+    }
+
+    fun buildSpending(input: SpendingInput): SpendingModel {
+        val month = input.selectedMonth
+        val sortedAll = input.transactions.sortedWith(
+            compareByDescending<TransactionInput> { it.day }
+                .thenByDescending { it.timestampMillis }
+                .thenBy { it.id },
+        )
+
+        val drafts = sortedAll
+            .filter { it.status == TransactionStatus.DRAFT }
+            .sortedWith(
+                compareByDescending<TransactionInput> { it.timestampMillis }
+                    .thenByDescending { it.day }
+                    .thenBy { it.id },
+            )
+            .map { it.toView() }
+
+        val confirmedInMonth = sortedAll.filter {
+            it.status == TransactionStatus.CONFIRMED && YearMonth.from(it.day) == month
+        }
+
+        val dismissedInMonth = sortedAll.filter {
+            it.status == TransactionStatus.DISMISSED && YearMonth.from(it.day) == month
+        }.map { it.toView() }
+
+        val expensesInMonth = confirmedInMonth.filter { it.direction == TransactionDirection.EXPENSE }
+        val incomeInMonth = confirmedInMonth.filter { it.direction == TransactionDirection.INCOME }
+
+        val confirmedExpensesCents = Money.sumCents(expensesInMonth.map { it.amountCents })
+        val confirmedIncomeCents = Money.sumCents(incomeInMonth.map { it.amountCents })
+        val netCashflowCents = confirmedIncomeCents - confirmedExpensesCents
+
+        // Aktive Budget-Ausgaben je Kategorie bündeln (für Budget-vs.-Ist)
+        val activeExpenseBudgets = input.budgetItems.filter { it.active && it.kind == BudgetKind.EXPENSE }
+        data class BudgetBucket(
+            val displayCategory: String,
+            val budgetCents: Long,
+        )
+        val budgetByKey = linkedMapOf<String, BudgetBucket>()
+        for (item in activeExpenseBudgets) {
+            val key = categoryMatchKey(item.category)
+            val prev = budgetByKey[key]
+            val display = if (prev != null) prev.displayCategory else item.category.trim()
+            budgetByKey[key] = BudgetBucket(
+                displayCategory = display,
+                budgetCents = Money.addCents(prev?.budgetCents ?: 0L, item.monthlyAmountCents),
+            )
+        }
+
+        val spentByKey = linkedMapOf<String, Long>()
+        val categoryTotalsMap = linkedMapOf<String, Long>()
+        for (tx in expensesInMonth) {
+            val key = categoryMatchKey(tx.category)
+            spentByKey[key] = Money.addCents(spentByKey[key] ?: 0L, tx.amountCents)
+            val catName = tx.category.trim().ifEmpty { Categories.OTHER }
+            categoryTotalsMap[catName] = Money.addCents(categoryTotalsMap[catName] ?: 0L, tx.amountCents)
+        }
+
+        val sortedCategories = categoryTotalsMap.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
+
+        val categoryWholePercents = if (confirmedExpensesCents > 0L && sortedCategories.isNotEmpty()) {
+            Money.splitWholePercent(sortedCategories.map { it.value }, confirmedExpensesCents)
+        } else {
+            sortedCategories.map { 0 }
+        }
+
+        val categories = sortedCategories.mapIndexed { index, (catName, spent) ->
+            val budget = budgetByKey[categoryMatchKey(catName)]?.budgetCents
+            val remaining = budget?.let { it - spent }
+            val usagePercent = if (budget != null && budget > 0L) {
+                Money.mulDivRound(spent, 100L, budget).toInt()
+            } else {
+                null
+            }
+            val usageBps = budget?.let { Money.ratioBps(spent, it) }
+            SpendingCategoryShare(
+                category = catName,
+                spentCents = spent,
+                sharePercent = categoryWholePercents[index] ?: 0,
+                budgetCents = budget,
+                remainingBudgetCents = remaining,
+                budgetUsagePercent = usagePercent,
+                budgetUsageBps = usageBps,
+                overBudget = budget != null && spent > budget,
+            )
+        }
+
+        val groceriesKey = categoryMatchKey(Categories.GROCERIES)
+        val budgetComparisons = budgetByKey.entries
+            .filter { it.value.budgetCents > 0L }
+            .map { (key, bucket) ->
+                val spent = spentByKey[key] ?: 0L
+                val budgetCents = bucket.budgetCents
+                val usagePercent = Money.mulDivRound(spent, 100L, budgetCents).toInt()
+                val usageBps = Money.ratioBps(spent, budgetCents) ?: 0
+                CategoryBudgetComparison(
+                    category = bucket.displayCategory,
+                    budgetCents = budgetCents,
+                    spentCents = spent,
+                    remainingCents = budgetCents - spent,
+                    usagePercent = usagePercent,
+                    usageBps = usageBps,
+                    overBudget = spent > budgetCents,
+                    isGroceries = key == groceriesKey,
+                )
+            }
+            .sortedWith(
+                compareByDescending<CategoryBudgetComparison> { it.isGroceries }
+                    .thenByDescending { it.spentCents }
+                    .thenByDescending { it.budgetCents }
+                    .thenBy { it.category },
+            )
+
+        val currentMonth = YearMonth.from(input.today)
+        val firstDay = month.atDay(1)
+        val seriesEndDay = when {
+            month == currentMonth -> input.today
+            month.isBefore(currentMonth) -> month.atEndOfMonth()
+            else -> month.atDay(1)
+        }
+
+        val dailyExpenses = confirmedInMonth
+            .filter { it.direction == TransactionDirection.EXPENSE }
+            .groupBy { it.day }
+            .mapValues { (_, list) -> Money.sumCents(list.map { it.amountCents }) }
+        val dailyIncome = confirmedInMonth
+            .filter { it.direction == TransactionDirection.INCOME }
+            .groupBy { it.day }
+            .mapValues { (_, list) -> Money.sumCents(list.map { it.amountCents }) }
+
+        var cumulative = 0L
+        val dailySeries = buildList {
+            var cursor = firstDay
+            while (!cursor.isAfter(seriesEndDay)) {
+                val exp = dailyExpenses[cursor] ?: 0L
+                val inc = dailyIncome[cursor] ?: 0L
+                cumulative = Money.addCents(cumulative, exp)
+                add(
+                    DailySpendingPoint(
+                        day = cursor,
+                        expensesCents = exp,
+                        incomeCents = inc,
+                        cumulativeExpensesCents = cumulative,
+                    ),
+                )
+                cursor = cursor.plusDays(1)
+            }
+        }
+
+        val weeklyTotals = buildWeeklyTotals(
+            month = month,
+            endDay = seriesEndDay,
+            dailyExpenses = dailyExpenses,
+            dailyIncome = dailyIncome,
+        )
+
+        val availableMonths = (
+            sortedAll.filter { it.status == TransactionStatus.CONFIRMED }
+                .map { YearMonth.from(it.day) } + currentMonth + month
+            ).distinct().sortedDescending()
+
+        val hasAnyTransactions = sortedAll.any { it.status != TransactionStatus.DISMISSED }
+
+        return SpendingModel(
+            today = input.today,
+            selectedMonth = month,
+            availableMonths = availableMonths,
+            isEmpty = !hasAnyTransactions,
+            confirmedExpensesCents = confirmedExpensesCents,
+            confirmedIncomeCents = confirmedIncomeCents,
+            netCashflowCents = netCashflowCents,
+            draftCount = drafts.size,
+            drafts = drafts,
+            categories = categories,
+            budgetComparisons = budgetComparisons,
+            dailySeries = dailySeries,
+            weeklyTotals = weeklyTotals,
+            transactions = confirmedInMonth.map { it.toView() },
+            dismissedTransactions = dismissedInMonth,
+        )
+    }
+
+    private fun buildWeeklyTotals(
+        month: YearMonth,
+        endDay: LocalDate,
+        dailyExpenses: Map<LocalDate, Long>,
+        dailyIncome: Map<LocalDate, Long>,
+    ): List<WeeklySpendingPoint> {
+        val monthStart = month.atDay(1)
+        if (endDay.isBefore(monthStart)) return emptyList()
+        val result = mutableListOf<WeeklySpendingPoint>()
+        var weekStart = monthStart
+        var weekIndex = 1
+        while (!weekStart.isAfter(endDay)) {
+            val daysToSunday = DayOfWeek.SUNDAY.value - weekStart.dayOfWeek.value
+            val rawWeekEnd = weekStart.plusDays(daysToSunday.toLong())
+            val weekEnd = if (rawWeekEnd.isAfter(endDay)) endDay else rawWeekEnd
+
+            var exp = 0L
+            var inc = 0L
+            var d = weekStart
+            while (!d.isAfter(weekEnd)) {
+                exp = Money.addCents(exp, dailyExpenses[d] ?: 0L)
+                inc = Money.addCents(inc, dailyIncome[d] ?: 0L)
+                d = d.plusDays(1)
+            }
+            result += WeeklySpendingPoint(
+                weekIndex = weekIndex,
+                startDay = weekStart,
+                endDay = weekEnd,
+                expensesCents = exp,
+                incomeCents = inc,
+            )
+            weekStart = weekEnd.plusDays(1)
+            weekIndex++
+        }
+        return result
+    }
+
+    private fun TransactionInput.toView(): TransactionView = TransactionView(
+        id = id,
+        amountCents = amountCents,
+        direction = direction,
+        merchant = merchant,
+        category = category,
+        day = day,
+        timestampMillis = timestampMillis,
+        source = source,
+        status = status,
+        dedupeHash = dedupeHash,
+        accountId = accountId,
+        note = note,
+    )
+}
